@@ -1,4 +1,4 @@
-import { provideHttpClient, withXhr } from '@angular/common/http';
+import { HttpClient, provideHttpClient, withXhr } from '@angular/common/http';
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -17,6 +17,7 @@ import {
 } from '../errors/webauthn.errors';
 import type { WebAuthnConfig } from '../model';
 import { WEBAUTHN_CONFIG, createWebAuthnConfig } from '../model/service-config';
+import { provideWebAuthn } from '../providers/webauthn.providers';
 import { WebAuthnService } from './webauthn.service';
 
 const REGISTRATION_URL =
@@ -310,12 +311,10 @@ describe('WebAuthnService remote request timeout', () => {
           provide: WEBAUTHN_CONFIG,
           useValue: createWebAuthnConfig({
             relyingParty: { name: 'Test App', id: 'example.com' },
-            ...{
-              remoteEndpoints: {
-                registration: REGISTRATION_URL,
-                authentication: AUTHENTICATION_URL,
-                requestOptions: { timeout: 5 },
-              },
+            remoteEndpoints: {
+              registration: REGISTRATION_URL,
+              authentication: AUTHENTICATION_URL,
+              requestOptions: { timeout: 5 },
             },
           }),
         },
@@ -417,4 +416,46 @@ describe('WebAuthnService remote methods without an endpoint', () => {
       firstValueFrom(service.registerRemote({}))
     ).rejects.toBeInstanceOf(WebAuthnTimeoutError);
   });
+});
+
+describe('WebAuthnService remote methods without HttpClient', () => {
+  useFakeCredentials();
+  let service: WebAuthnService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideWebAuthn({
+          relyingParty: { name: 'Test App', id: 'example.com' },
+          remoteEndpoints: {
+            registration: REGISTRATION_URL,
+            authentication: AUTHENTICATION_URL,
+          },
+        }),
+        // Angular 22 provides HttpClient in root, so an application has to
+        // take it away on purpose for the service to find none.
+        { provide: HttpClient, useValue: null },
+      ],
+    });
+    service = TestBed.inject(WebAuthnService);
+  });
+
+  it('injects the service without asking for HttpClient', () => {
+    expect(service).toBeInstanceOf(WebAuthnService);
+  });
+
+  it.each([
+    ['registerRemote', () => service.registerRemote({})],
+    ['authenticateRemote', () => service.authenticateRemote()],
+  ])(
+    '%s errors with InvalidOptionsError that names provideHttpClient()',
+    async (_, call) => {
+      const error = await firstValueFrom(call()).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(InvalidOptionsError);
+      expect((error as InvalidOptionsError).message).toContain(
+        'provideHttpClient()'
+      );
+    }
+  );
 });

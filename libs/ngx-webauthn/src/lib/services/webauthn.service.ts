@@ -1,16 +1,16 @@
 /**
- * Enhanced WebAuthn Service
+ * WebAuthn service
  *
- * Provides a clean, high-level API for WebAuthn operations with:
- * - Modern inject() pattern instead of constructor DI
- * - Flexible options (JSON base64url strings OR native ArrayBuffers)
- * - Enhanced error handling with specific error types
- * - Native browser parsing functions for optimal performance
- * - Clean, developer-friendly response objects
+ * An Angular service over the browser's WebAuthn API:
+ * - Takes the browser's own option types, native or JSON
+ * - Returns the standard `RegistrationResponseJSON` and `AuthenticationResponseJSON`
+ * - Cold Observables: the ceremony starts on subscribe and unsubscribing aborts it
+ * - Typed errors, each with the underlying `cause`
+ * - Remote methods that fetch options from your server
  */
 
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, Injector, inject } from '@angular/core';
 import {
   Observable,
   TimeoutError as RxTimeoutError,
@@ -108,7 +108,7 @@ function parseRemoteOptions<
 })
 export class WebAuthnService {
   private readonly config = inject(WEBAUTHN_CONFIG);
-  private readonly http = inject(HttpClient);
+  private readonly injector = inject(Injector);
 
   /** The controller of the pending passkey autofill request, if there is one. */
   private pendingConditional: AbortController | undefined;
@@ -440,7 +440,7 @@ export class WebAuthnService {
    * arrives as an error on the Observable; the call itself does not throw.
    *
    * Errors: `InvalidOptionsError` when the registration endpoint is not
-   * configured; `RemoteEndpointError` when the request fails; `WebAuthnTimeoutError`
+   * configured or `HttpClient` is not available (add `provideHttpClient()`); `RemoteEndpointError` when the request fails; `WebAuthnTimeoutError`
    * when it times out; `InvalidRemoteOptionsError` when the server's options
    * are not valid; the ceremony's own errors, unchanged.
    *
@@ -476,13 +476,7 @@ export class WebAuthnService {
           )
       );
     }
-    const timeoutMs = this.requestTimeout();
-
-    return this.http.post<unknown>(endpoint, request).pipe(
-      timeout(timeoutMs),
-      catchError((error) =>
-        this.handleRemoteRequestError(error, endpoint, 'registration')
-      ),
+    return this.postForOptions(endpoint, request, 'registration').pipe(
       switchMap((body) =>
         this.register(
           parseRemoteOptions<
@@ -509,7 +503,7 @@ export class WebAuthnService {
    * arrives as an error on the Observable; the call itself does not throw.
    *
    * Errors: `InvalidOptionsError` when the authentication endpoint is not
-   * configured; `RemoteEndpointError` when the request fails; `WebAuthnTimeoutError`
+   * configured or `HttpClient` is not available (add `provideHttpClient()`); `RemoteEndpointError` when the request fails; `WebAuthnTimeoutError`
    * when it times out; `InvalidRemoteOptionsError` when the server's options
    * are not valid; the ceremony's own errors, unchanged.
    *
@@ -538,13 +532,7 @@ export class WebAuthnService {
           )
       );
     }
-    const timeoutMs = this.requestTimeout();
-
-    return this.http.post<unknown>(endpoint, request || {}).pipe(
-      timeout(timeoutMs),
-      catchError((error) =>
-        this.handleRemoteRequestError(error, endpoint, 'authentication')
-      ),
+    return this.postForOptions(endpoint, request || {}, 'authentication').pipe(
       switchMap((body) =>
         this.authenticate(
           parseRemoteOptions<
@@ -561,7 +549,6 @@ export class WebAuthnService {
    * Aborts the pending passkey autofill request, which errors with
    * `CeremonyAbortedError`. The field is cleared first, so the aborted
    * request's own cleanup leaves a newer controller alone.
-   * @private
    */
   private abortPendingConditional(): void {
     const pending = this.pendingConditional;
@@ -570,18 +557,43 @@ export class WebAuthnService {
   }
 
   /**
-   * The timeout of the options request in milliseconds. A configured `0` is
-   * kept; only a missing value takes the default.
-   * @private
+   * POSTs to the options endpoint. `HttpClient` is resolved on subscribe, so
+   * an app that never calls a remote method never asks for it; where it is
+   * unavailable the Observable errors with `InvalidOptionsError`. The timeout
+   * is the configured one in milliseconds; a configured `0` is kept, and only
+   * a missing value takes the default.
    */
-  private requestTimeout(): number {
-    return this.config.remoteEndpoints?.requestOptions?.timeout ?? 10000;
+  private postForOptions(
+    endpoint: string,
+    body: object,
+    operation: 'registration' | 'authentication'
+  ): Observable<unknown> {
+    const timeoutMs =
+      this.config.remoteEndpoints?.requestOptions?.timeout ?? 10000;
+
+    return defer(() => {
+      const http = this.injector.get(HttpClient, null);
+      if (!http) {
+        return throwError(
+          () =>
+            new InvalidOptionsError(
+              `HttpClient is not available for the ${operation} options request. Add provideHttpClient() to your application providers.`
+            )
+        );
+      }
+
+      return http.post<unknown>(endpoint, body);
+    }).pipe(
+      timeout(timeoutMs),
+      catchError((error) =>
+        this.handleRemoteRequestError(error, endpoint, operation)
+      )
+    );
   }
 
   /**
    * Maps a failure of the options request. Only the request stage uses it, so
    * a ceremony error never passes through here.
-   * @private
    */
   private handleRemoteRequestError(
     error: unknown,

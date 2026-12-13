@@ -22,10 +22,8 @@ describe('WebAuthnService options input', () => {
           provide: WEBAUTHN_CONFIG,
           useValue: createWebAuthnConfig({
             relyingParty: { name: 'Test App', id: 'example.com' },
-            ...{
-              defaultTimeout: 30000,
-              defaultAuthenticatorSelection: { userVerification: 'required' },
-            },
+            defaultTimeout: 30000,
+            defaultAuthenticatorSelection: { userVerification: 'required' },
           }),
         },
         provideHttpClient(withXhr()),

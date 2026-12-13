@@ -4,6 +4,7 @@ import {
   WEBAUTHN_CONFIG,
   createWebAuthnConfig,
 } from '../model/service-config';
+import { WebAuthnService } from '../services/webauthn.service';
 import { provideWebAuthn } from './webauthn.providers';
 
 describe('createWebAuthnConfig', () => {
@@ -71,5 +72,13 @@ describe('provideWebAuthn', () => {
     expect(config.defaultTimeout).toBe(45000);
     expect(config.defaultAttestation).toBe('direct');
     expect(config.relyingParty.id).toBe('test.example.com');
+  });
+
+  it('injects the service in an application with no HttpClient provider', () => {
+    TestBed.configureTestingModule({
+      providers: [provideWebAuthn({ relyingParty: { name: 'Test App' } })],
+    });
+
+    expect(TestBed.inject(WebAuthnService)).toBeInstanceOf(WebAuthnService);
   });
 });

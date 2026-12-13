@@ -59,7 +59,7 @@ describe('WebAuthnService passkey autofill and support', () => {
           provide: WEBAUTHN_CONFIG,
           useValue: createWebAuthnConfig({
             relyingParty: { name: 'Test App', id: 'example.com' },
-            ...{ remoteEndpoints: { authentication: AUTHENTICATION_URL } },
+            remoteEndpoints: { authentication: AUTHENTICATION_URL },
           }),
         },
         provideHttpClient(withXhr()),
