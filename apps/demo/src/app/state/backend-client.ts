@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 
-const BACKEND_URL = 'http://localhost:3001';
+/** Origin of the demo backend. */
+export const BACKEND_URL = 'http://localhost:3001';
 
 /** The backend's reply to a verify call (see `apps/webauthn-backend`). */
 export interface VerifyReply {

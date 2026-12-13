@@ -7,6 +7,7 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 import { provideRouter } from '@angular/router';
 import { provideWebAuthn } from 'ngx-webauthn';
 import { appRoutes } from './app.routes';
+import { BACKEND_URL } from './state/backend-client';
 
 /**
  * Determines the appropriate RP ID based on the current hostname
@@ -50,9 +51,8 @@ export const appConfig: ApplicationConfig = {
       defaultTimeout: 60000, // 60 seconds
       // Remote endpoints configuration for backend integration
       remoteEndpoints: {
-        registration: 'http://localhost:3001/api/webauthn/register/options',
-        authentication:
-          'http://localhost:3001/api/webauthn/authenticate/options',
+        registration: `${BACKEND_URL}/api/webauthn/register/options`,
+        authentication: `${BACKEND_URL}/api/webauthn/authenticate/options`,
         requestOptions: {
           timeout: 10000, // 10 seconds network timeout
         },
