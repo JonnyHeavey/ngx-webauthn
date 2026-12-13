@@ -36,6 +36,7 @@
     "@nx/js": "24.1.1",
     "@nx/web": "24.1.1",
     "@nx/workspace": "24.1.1",
+    "@playwright/test": "^1.66.0",
     "@schematics/angular": "22.3.1",
     "@simplewebauthn/server": "^14.2.0",
     "@swc-node/register": "1.12.1",

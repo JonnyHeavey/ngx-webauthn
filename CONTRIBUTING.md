@@ -32,9 +32,12 @@ npm ci
 | `npx nx build ngx-webauthn`          | Build the library into `dist/libs/ngx-webauthn`          |
 | `npx nx serve demo`                  | Serve the demo app                                       |
 | `npx nx serve webauthn-backend`      | Run the demo backend                                     |
+| `npx nx e2e demo-e2e`                | Run the browser journey                                  |
 | `npx nx format:write --all`          | Format the files                                         |
 
 CI runs the first three commands, in that order, on every pull request. A pull request needs them green. Use the Nx format command, not `npx prettier --check .`: Prettier also reads untracked and ignored files, which CI never sees.
+
+The browser journey runs in its own CI job. It starts the demo on port 4200 and the backend on port 3001, so both ports must be free; install the browser once with `npx playwright install chromium`.
 
 ### Commit messages
 
