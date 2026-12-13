@@ -22,8 +22,13 @@
           matInput
           name="autofillUsername"
           autocomplete="username webauthn"
+          (focus)="onAutofillFocus()"
+          (blur)="onAutofillBlur()"
         />
         <mat-icon matSuffix>key</mat-icon>
+        @if (autofillProblem(); as problem) {
+        <mat-hint>{{ problem }}</mat-hint>
+        }
       </mat-form-field>
     </div>
     } @if (store.storedCredentials().length === 0) {

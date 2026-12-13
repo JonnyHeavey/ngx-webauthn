@@ -1,4 +1,11 @@
-import { Component, computed, effect, inject, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDividerModule } from '@angular/material/divider';
@@ -43,32 +50,47 @@ export class AuthenticatePanel {
   );
 
   /**
-   * The mode in which an autofill sign-in ended the request. The request does
-   * not start again in that mode until another ceremony has run, so that an
-   * authenticator that answers at once is not asked in a loop.
+   * Whether an autofill request may run. Being available and idle is not
+   * enough to start one: the visitor must also have the field focused.
    */
-  private settledMode: DemoMode | null = null;
+  private readonly autofillAllowed = computed(
+    () =>
+      this.autofillAvailable() &&
+      !this.store.isAuthenticating() &&
+      !this.store.isRegistering() &&
+      !this.store.isDirectRegistering() &&
+      !this.store.isDirectAuthenticating()
+  );
+
+  /** Why the last autofill request failed, shown under the field. */
+  protected readonly autofillProblem = signal<string | null>(null);
+
+  private autofillFieldFocused = false;
+  private autofillRequest = Subscription.EMPTY;
 
   constructor() {
-    // One autofill request waits while the page is idle. A ceremony the user
-    // starts, in any panel, aborts it, and it starts again when that ends.
+    // A request starts only when the field is focused. A ceremony the user
+    // starts, in any panel, or a mode switch cancels it; once that ends, a new
+    // request starts if the field still has focus, else on its next focus.
     effect((onCleanup) => {
-      const mode = this.store.mode();
-      const idle =
-        !this.store.isAuthenticating() &&
-        !this.store.isRegistering() &&
-        !this.store.isDirectRegistering() &&
-        !this.store.isDirectAuthenticating();
-      if (!this.autofillAvailable() || !idle) {
-        this.settledMode = null;
-        return;
+      this.store.mode(); // read so that a mode switch cancels the request
+      onCleanup(() => this.autofillRequest.unsubscribe());
+      if (this.autofillAllowed()) {
+        untracked(() => this.startAutofillIfFocused());
       }
-      if (this.settledMode === mode) {
-        return;
-      }
-      const subscription = untracked(() => this.startAutofill(mode));
-      onCleanup(() => subscription.unsubscribe());
     });
+  }
+
+  protected onAutofillFocus(): void {
+    this.autofillFieldFocused = true;
+    if (this.autofillAllowed()) {
+      this.startAutofillIfFocused();
+    }
+  }
+
+  /** The request stays pending: the browser's passkey prompt can take focus. */
+  protected onAutofillBlur(): void {
+    this.autofillFieldFocused = false;
   }
 
   protected readonly resultTitle = computed(() => {
@@ -170,6 +192,13 @@ export class AuthenticatePanel {
     );
   }
 
+  private startAutofillIfFocused(): void {
+    if (this.autofillFieldFocused && this.autofillRequest.closed) {
+      this.autofillProblem.set(null);
+      this.autofillRequest = this.startAutofill(this.store.mode());
+    }
+  }
+
   /**
    * Starts the autofill request: the browser fills the field with the
    * passkeys for this site and the ceremony ends when the user picks one.
@@ -177,7 +206,6 @@ export class AuthenticatePanel {
   private startAutofill(mode: DemoMode): Subscription {
     const ceremony = { mediation: 'conditional' } as const;
     const next = (result: AuthenticationResponseJSON) => {
-      this.settledMode = mode;
       this.store.lastAuthenticationResult.set(null);
       if (mode === 'local') {
         this.showLocalResult(result);
@@ -188,12 +216,14 @@ export class AuthenticatePanel {
     };
     // Another ceremony aborts the request, and the browser refuses it when
     // the user dismisses the field or the request times out. Neither is a fault.
+    // Any other failure shows under the field: the visitor did not ask for a
+    // sign-in, so it raises no error message.
     const error = (reason: unknown) => {
       if (
         !(reason instanceof CeremonyAbortedError) &&
         !(reason instanceof CeremonyNotAllowedError)
       ) {
-        this.store.handleError('Passkey autofill failed', reason);
+        this.showAutofillProblem(reason);
       }
     };
 
@@ -215,11 +245,21 @@ export class AuthenticatePanel {
         challenge: this.store.createLocalChallenge(),
       });
     } catch (reason) {
-      this.store.handleError('Passkey autofill failed', reason);
+      this.showAutofillProblem(reason);
       return Subscription.EMPTY;
     }
     return this.webAuthnService
       .authenticate(options, ceremony)
       .subscribe({ next, error });
+  }
+
+  private showAutofillProblem(reason: unknown): void {
+    console.error('Passkey autofill failed', reason);
+    const detail = (reason as { message?: unknown } | null)?.message;
+    this.autofillProblem.set(
+      typeof detail === 'string' && detail
+        ? `Passkey autofill failed: ${detail}`
+        : 'Passkey autofill failed'
+    );
   }
 }

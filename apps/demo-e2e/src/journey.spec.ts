@@ -33,11 +33,15 @@ test('registers through the backend and signs in', async ({
     page.getByText('Registration verified by the backend for journey-user')
   ).toBeVisible();
 
-  // With a credential held, the page's passkey-autofill request is answered
-  // at once by a virtual authenticator, so the first sign-in needs no button.
-  // Wait for it to end, so that the button press below is the only ceremony
-  // left and the test does not race the autofill request.
+  // Focusing the autofill field starts the passkey-autofill request, which a
+  // virtual authenticator answers at once, so this sign-in needs no button.
+  // Wait for it to end: the button press below then leaves the field, so no
+  // new autofill request starts and that press is the only ceremony left.
   await page.getByRole('tab', { name: 'Preset Authentication' }).click();
+  await page
+    .getByRole('tabpanel', { name: 'Preset Authentication' })
+    .getByRole('textbox', { name: 'Username' })
+    .focus();
   const autofillSignIn = page.getByText(
     'Authentication verified by the backend for journey-user'
   );

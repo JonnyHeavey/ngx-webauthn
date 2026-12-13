@@ -3,6 +3,8 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import {
   CeremonyAbortedError,
   CeremonyNotAllowedError,
+  RemoteEndpointError,
+  UnsupportedOperationError,
   WebAuthnService,
 } from 'ngx-webauthn';
 import { of, Subject } from 'rxjs';
@@ -197,16 +199,44 @@ describe('AuthenticatePanel', () => {
   });
 
   describe('passkey autofill', () => {
+    let requests: Subject<AuthenticationResponseJSON>[];
+
     beforeEach(() => {
-      // An autofill request that ends at once would start again at once
-      service.authenticate.mockImplementation(() => new Subject());
-      service.authenticateRemote.mockImplementation(() => new Subject());
+      requests = [];
+      const track = () => {
+        const request = new Subject<AuthenticationResponseJSON>();
+        requests.push(request);
+        return request;
+      };
+      service.authenticate.mockImplementation(track);
+      service.authenticateRemote.mockImplementation(track);
     });
 
     const errorShown = () =>
       snackBar.open.mock.calls.some(([, , config]) =>
         config?.panelClass?.includes('error-snackbar')
       );
+
+    const conditional = expect.objectContaining({ mediation: 'conditional' });
+
+    /** Renders with autofill available, and focuses or blurs its field. */
+    async function renderAutofill() {
+      const rendered = await render(true);
+      const field = () =>
+        rendered.element.querySelector<HTMLInputElement>(
+          'input[name="autofillUsername"]'
+        );
+      const dispatch = async (type: 'focus' | 'blur') => {
+        field()?.dispatchEvent(new FocusEvent(type));
+        await settle(rendered.fixture);
+      };
+      return {
+        ...rendered,
+        field,
+        focus: () => dispatch('focus'),
+        blur: () => dispatch('blur'),
+      };
+    }
 
     it('offers no field where the browser cannot fill one', async () => {
       const { element } = await render(false);
@@ -215,62 +245,100 @@ describe('AuthenticatePanel', () => {
       expect(service.authenticate).not.toHaveBeenCalled();
     });
 
-    it('offers a field the browser can fill with passkeys, and waits on a conditional request', async () => {
-      const pending = new Subject<AuthenticationResponseJSON>();
-      service.authenticate.mockReturnValue(pending);
+    it('offers a field the browser can fill with passkeys, and starts no request when the page loads', async () => {
+      const { field } = await renderAutofill();
 
-      const { element } = await render(true);
-
-      expect(element.querySelector('input')?.getAttribute('autocomplete')).toBe(
-        'username webauthn'
-      );
-      expect(service.authenticate).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ mediation: 'conditional' })
-      );
+      expect(field()?.getAttribute('autocomplete')).toBe('username webauthn');
+      expect(service.authenticate).not.toHaveBeenCalled();
+      expect(service.authenticateRemote).not.toHaveBeenCalled();
     });
 
-    it('in local simulation shows the result as not verified, and does not ask again until another ceremony has run', async () => {
-      const first = new Subject<AuthenticationResponseJSON>();
-      service.authenticate.mockReturnValueOnce(first);
-      const { fixture, element, store } = await render(true);
+    it('starts a conditional request when the field is focused', async () => {
+      const { focus } = await renderAutofill();
+      expect(service.authenticate).not.toHaveBeenCalled();
 
-      first.next(response);
-      first.complete();
+      await focus();
+
+      expect(service.authenticate).toHaveBeenCalledTimes(1);
+      expect(service.authenticate).toHaveBeenCalledWith(
+        expect.anything(),
+        conditional
+      );
+      expect(requests[0].observed).toBe(true);
+    });
+
+    it('keeps the request pending when the field loses focus, and starts no second one on the next focus', async () => {
+      const { focus, blur } = await renderAutofill();
+      await focus();
+
+      await blur();
+      expect(requests[0].observed).toBe(true);
+      await focus();
+
+      expect(requests).toHaveLength(1);
+    });
+
+    it('starts no request on a mode switch while the field is not focused', async () => {
+      const { fixture, store } = await renderAutofill();
+
+      store.toggleMode();
+      await settle(fixture);
+
+      expect(service.authenticateRemote).not.toHaveBeenCalled();
+      expect(service.authenticate).not.toHaveBeenCalled();
+    });
+
+    it('cancels the request on a mode switch, and starts one in the new mode on the next focus', async () => {
+      const { fixture, store, focus, blur } = await renderAutofill();
+      await focus();
+      await blur();
+
+      store.toggleMode();
+      await settle(fixture);
+      expect(requests[0].observed).toBe(false);
+      expect(service.authenticateRemote).not.toHaveBeenCalled();
+
+      await focus();
+      expect(service.authenticateRemote).toHaveBeenCalledTimes(1);
+    });
+
+    it('in local simulation shows the result as not verified, and starts again only on the next focus', async () => {
+      const { fixture, element, store, focus, blur } = await renderAutofill();
+      await focus();
+
+      requests[0].next(response);
+      requests[0].complete();
       await settle(fixture);
 
       expect(element.textContent).toContain('local simulation, not verified');
       expect(store.verifiedAuthentication()).toBeNull();
-      expect(service.authenticate).toHaveBeenCalledTimes(1);
+      expect(requests).toHaveLength(1);
 
-      store.isAuthenticating.set(true);
-      await settle(fixture);
-      store.isAuthenticating.set(false);
-      await settle(fixture);
-
-      expect(service.authenticate).toHaveBeenCalledTimes(2);
+      await blur();
+      await focus();
+      expect(requests).toHaveLength(2);
     });
 
     it('in backend mode asks the backend for options without a username, and shows success after it verifies', async () => {
-      const pending = new Subject<AuthenticationResponseJSON>();
-      service.authenticateRemote.mockReturnValue(pending);
-      const { fixture, element, store } = await render(true);
+      const { fixture, element, store, focus } = await renderAutofill();
       store.toggleMode();
       await settle(fixture);
+      await focus();
 
       expect(service.authenticateRemote).toHaveBeenCalledWith(
         expect.not.objectContaining({ username: expect.anything() }),
-        expect.objectContaining({ mediation: 'conditional' })
+        conditional
       );
 
-      pending.next(response);
-      pending.complete();
+      requests[0].next(response);
+      requests[0].complete();
       await settle(fixture);
 
       expect(backend.verifyAuthentication).toHaveBeenCalledWith(response);
       expect(element.textContent).toContain(
         'Authentication verified by the backend for alice'
       );
+      expect(successShown()).toBe(true);
     });
 
     it('in backend mode shows no success when the backend rejects the autofill result', async () => {
@@ -278,13 +346,12 @@ describe('AuthenticatePanel', () => {
         verified: false,
         error: 'Unknown credential',
       });
-      const pending = new Subject<AuthenticationResponseJSON>();
-      service.authenticateRemote.mockReturnValue(pending);
-      const { fixture, element, store } = await render(true);
+      const { fixture, element, store, focus } = await renderAutofill();
       store.toggleMode();
       await settle(fixture);
+      await focus();
 
-      pending.next(response);
+      requests[0].next(response);
       await settle(fixture);
 
       expect(element.querySelector('app-result-view')).toBeNull();
@@ -292,47 +359,80 @@ describe('AuthenticatePanel', () => {
     });
 
     it('ignores the error of a request that another ceremony aborted', async () => {
-      const pending = new Subject<AuthenticationResponseJSON>();
-      service.authenticate.mockReturnValue(pending);
-      const { fixture } = await render(true);
+      const { fixture, element, focus } = await renderAutofill();
+      await focus();
 
-      pending.error(new CeremonyAbortedError('aborted'));
+      requests[0].error(new CeremonyAbortedError('aborted'));
       await settle(fixture);
 
       expect(errorShown()).toBe(false);
+      expect(element.querySelector('mat-hint')).toBeNull();
     });
 
     it('ignores the error of a request that the user dismissed or that timed out', async () => {
-      const pending = new Subject<AuthenticationResponseJSON>();
-      service.authenticate.mockReturnValue(pending);
-      const { fixture } = await render(true);
+      const { fixture, element, focus } = await renderAutofill();
+      await focus();
 
-      pending.error(new CeremonyNotAllowedError('dismissed or timed out'));
+      requests[0].error(new CeremonyNotAllowedError('dismissed or timed out'));
       await settle(fixture);
 
       expect(errorShown()).toBe(false);
+      expect(element.querySelector('mat-hint')).toBeNull();
     });
 
-    it('shows any other error', async () => {
-      const pending = new Subject<AuthenticationResponseJSON>();
-      service.authenticate.mockReturnValue(pending);
-      const { fixture } = await render(true);
+    it('shows a request the browser does not support under the field, with no error message', async () => {
+      const { fixture, element, focus } = await renderAutofill();
+      await focus();
 
-      pending.error(new Error('boom'));
+      requests[0].error(
+        new UnsupportedOperationError('operation not supported')
+      );
       await settle(fixture);
 
-      expect(errorShown()).toBe(true);
+      expect(errorShown()).toBe(false);
+      expect(element.querySelector('mat-hint')?.textContent).toContain(
+        'Passkey autofill failed: Unsupported operation: operation not supported'
+      );
     });
 
-    it('cancels the request while a ceremony runs and starts a new one when it ends', async () => {
-      const requests: Subject<AuthenticationResponseJSON>[] = [];
-      service.authenticate.mockImplementation(() => {
-        const request = new Subject<AuthenticationResponseJSON>();
-        requests.push(request);
-        return request;
-      });
-      const { fixture, store } = await render(true);
-      expect(requests[0].observed).toBe(true);
+    it('in backend mode shows a failed options request under the field, with no error message', async () => {
+      const { fixture, element, store, focus } = await renderAutofill();
+      store.toggleMode();
+      await settle(fixture);
+      await focus();
+
+      requests[0].error(
+        new RemoteEndpointError('authentication request failed', {
+          url: '/api/webauthn/authenticate/options',
+          method: 'POST',
+          operation: 'authentication',
+        })
+      );
+      await settle(fixture);
+
+      expect(errorShown()).toBe(false);
+      expect(element.querySelector('mat-hint')?.textContent).toContain(
+        'authentication request failed'
+      );
+    });
+
+    it('clears the failure shown under the field when a new request starts', async () => {
+      const { fixture, element, focus, blur } = await renderAutofill();
+      await focus();
+      requests[0].error(new Error('boom'));
+      await settle(fixture);
+      expect(element.querySelector('mat-hint')).not.toBeNull();
+
+      await blur();
+      await focus();
+
+      expect(requests).toHaveLength(2);
+      expect(element.querySelector('mat-hint')).toBeNull();
+    });
+
+    it('cancels the request while a ceremony runs, and starts a new one when it ends if the field still has focus', async () => {
+      const { fixture, store, focus } = await renderAutofill();
+      await focus();
 
       store.isAuthenticating.set(true);
       await settle(fixture);
@@ -345,14 +445,39 @@ describe('AuthenticatePanel', () => {
       expect(requests[1].observed).toBe(true);
     });
 
+    it('after a ceremony, starts no new request until the field is focused again if it lost focus', async () => {
+      const { fixture, store, focus, blur } = await renderAutofill();
+      await focus();
+      await blur();
+
+      store.isAuthenticating.set(true);
+      await settle(fixture);
+      store.isAuthenticating.set(false);
+      await settle(fixture);
+      expect(requests).toHaveLength(1);
+
+      await focus();
+      expect(requests).toHaveLength(2);
+      expect(requests[1].observed).toBe(true);
+    });
+
+    it('starts no request when the field is focused while a ceremony runs', async () => {
+      const { fixture, store, focus } = await renderAutofill();
+      store.isRegistering.set(true);
+      await settle(fixture);
+
+      await focus();
+
+      expect(requests).toHaveLength(0);
+    });
+
     it('cancels the request when the panel is destroyed', async () => {
-      const pending = new Subject<AuthenticationResponseJSON>();
-      service.authenticate.mockReturnValue(pending);
-      const { fixture } = await render(true);
+      const { fixture, focus } = await renderAutofill();
+      await focus();
 
       fixture.destroy();
 
-      expect(pending.observed).toBe(false);
+      expect(requests[0].observed).toBe(false);
     });
   });
 });
