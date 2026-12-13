@@ -254,14 +254,13 @@ export class WebAuthnService {
    * @param ceremony Optional `signal` that aborts the ceremony
    * @returns Cold Observable of the standard `RegistrationResponseJSON`, ready to
    * send to your server. The ceremony starts on subscribe; unsubscribing aborts it.
-   * A caller's aborted `signal` errors with `CeremonyAbortedError`.
    *
    * Errors (on the Observable; the call itself does not throw):
    * `UnsupportedOperationError` when WebAuthn is not supported;
    * `InvalidOptionsError` when the options are invalid;
    * `CeremonyNotAllowedError` when the user dismisses the prompt, the
    * operation times out, or a policy blocks it; `CeremonyAbortedError` when
-   * the browser, the caller's `signal`, or a newer ceremony aborts it;
+   * the browser or the caller's `signal` aborts it;
    * `AuthenticatorError` when the authenticator already holds a credential
    * for the account, or reports an error; `WebAuthnTimeoutError` when the
    * browser reports a timeout;
@@ -342,14 +341,14 @@ export class WebAuthnService {
    * autofill subscription. Test `getSupport()` first.
    * @returns Cold Observable of the standard `AuthenticationResponseJSON`, ready to
    * send to your server. The ceremony starts on subscribe; unsubscribing aborts it.
-   * A caller's aborted `signal` errors with `CeremonyAbortedError`.
    *
    * Errors (on the Observable; the call itself does not throw):
    * `UnsupportedOperationError` when WebAuthn is not supported;
    * `InvalidOptionsError` when the options are invalid;
    * `CeremonyNotAllowedError` when the user dismisses the prompt, the
    * operation times out, or a policy blocks it; `CeremonyAbortedError` when
-   * the browser, the caller's `signal`, or a newer ceremony aborts it;
+   * the browser or the caller's `signal` aborts it, or, for a `'conditional'`
+   * request, when a newer ceremony starts;
    * `AuthenticatorError` when the authenticator reports an error;
    * `WebAuthnTimeoutError` when the browser reports a timeout;
    * `WebAuthnSecurityError` when a security violation occurs.
