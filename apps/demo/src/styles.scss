@@ -59,13 +59,15 @@ button,
 
 /* Custom snackbar styles */
 .success-snackbar {
-  background-color: #4caf50 !important;
-  color: white !important;
+  --mat-snack-bar-container-color: #2e7d32;
+  --mat-snack-bar-supporting-text-color: white;
+  --mat-snack-bar-button-color: white;
 }
 
 .error-snackbar {
-  background-color: #f44336 !important;
-  color: white !important;
+  --mat-snack-bar-container-color: #c62828;
+  --mat-snack-bar-supporting-text-color: white;
+  --mat-snack-bar-button-color: white;
 }
 
 /* Fix any potential flexbox alignment issues */

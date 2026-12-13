@@ -85,7 +85,7 @@ export class DirectOptions {
           name: username,
           displayName,
         });
-        this.store.showSuccess(
+        this.store.showMessage(
           'Credential created. Local simulation: nothing verified it.'
         );
         this.store.isDirectRegistering.set(false);
@@ -118,7 +118,7 @@ export class DirectOptions {
     this.webAuthnService.authenticate(customOptions).subscribe({
       next: (result) => {
         this.store.lastAuthenticationResult.set(result);
-        this.store.showSuccess(
+        this.store.showMessage(
           'Assertion returned. Local simulation: nothing verified it.'
         );
         this.store.isDirectAuthenticating.set(false);

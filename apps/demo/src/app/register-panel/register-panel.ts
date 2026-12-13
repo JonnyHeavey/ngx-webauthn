@@ -91,7 +91,7 @@ export class RegisterPanel {
           name: form.username,
           displayName: form.displayName,
         });
-        this.store.showSuccess(
+        this.store.showMessage(
           'Credential created. Local simulation: nothing verified it.'
         );
         this.store.isRegistering.set(false);

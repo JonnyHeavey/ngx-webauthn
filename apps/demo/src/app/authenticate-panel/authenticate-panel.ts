@@ -165,7 +165,7 @@ export class AuthenticatePanel {
   private showLocalResult(result: AuthenticationResponseJSON): void {
     this.store.verifiedAuthentication.set(null);
     this.store.lastAuthenticationResult.set(result);
-    this.store.showSuccess(
+    this.store.showMessage(
       'Assertion returned. Local simulation: nothing verified it.'
     );
   }
