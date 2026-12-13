@@ -35,10 +35,8 @@ export interface RegisterConfig
   username: string;
 
   /**
-   * Optional preset to use as base configuration
-   * - 'passkey': Modern passwordless, cross-device credentials
-   * - 'externalSecurityKey': External security key as second factor after password
-   * - 'platformAuthenticator': High-security, platform authenticator credentials
+   * Optional preset to use as base configuration. See the preset constants
+   * (`PASSKEY_PRESET` and the others) for what each sets.
    */
   preset?: PresetName;
 

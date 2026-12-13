@@ -64,16 +64,16 @@ export const EXTERNAL_SECURITY_KEY_PRESET = {
 } as const;
 
 /**
- * Preset for high-security, non-synced, platform authenticator credentials.
- *
- * Best for: High-security scenarios where credentials must stay on a single
- * device and user verification is mandatory using built-in platform authenticators.
+ * Preset for a credential on the device's built-in (platform) authenticator,
+ * with user verification requested.
  *
  * Features:
- * - Requires platform authenticators (built-in biometrics/PIN)
+ * - Selects the platform authenticator (built-in biometrics/PIN)
  * - Requires resident keys for discoverability
- * - Requires user verification (biometric/PIN)
- * - Credentials bound to specific device (no syncing)
+ * - Sets user verification to `required`, which is a request; check the UV
+ *   flag on the server
+ * - The platform authenticator may sync the credential; the preset cannot
+ *   prevent it
  */
 export const PLATFORM_AUTHENTICATOR_PRESET = {
   ...COMMON_PUB_KEY_CRED_PARAMS,

@@ -199,11 +199,11 @@ In a component, `takeUntilDestroyed()` from `@angular/core/rxjs-interop` ends a 
 
 A preset sets sensible defaults for a common case. The builders turn a short config into native options, which you pass to `register` or `authenticate`. The builders do not call the server: the `challenge` and the `userId` come from it.
 
-| Preset                  | Credential                                         | Resident key | User verification |
-| ----------------------- | -------------------------------------------------- | ------------ | ----------------- |
-| `passkey`               | Synced or device-bound; platform or cross-platform | required     | preferred         |
-| `externalSecurityKey`   | Hardware key as a second factor; cross-platform    | discouraged  | preferred         |
-| `platformAuthenticator` | Bound to the device's built-in authenticator       | required     | required          |
+| Preset                  | Credential                                                | Resident key | User verification |
+| ----------------------- | --------------------------------------------------------- | ------------ | ----------------- |
+| `passkey`               | Synced or device-bound; platform or cross-platform        | required     | preferred         |
+| `externalSecurityKey`   | Hardware key as a second factor; cross-platform           | discouraged  | preferred         |
+| `platformAuthenticator` | Made by the device's built-in authenticator (it may sync) | required     | required          |
 
 ```typescript
 interface ServerChallenge {
