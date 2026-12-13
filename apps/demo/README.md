@@ -13,11 +13,11 @@ In backend mode the demo checks `GET /api/health` on entry and every 30 seconds,
 ## Run it
 
 ```bash
-# Local simulation only
-npx nx serve demo
-
-# Backend mode: start the backend in a second terminal first
+# Backend mode: in a second terminal, start the backend
 npm run backend:start
+
+# Serve the demo; local simulation needs nothing else
+npx nx serve demo
 ```
 
 Open `http://localhost:4200`. The backend accepts that origin by default, and the demo's relying party id on localhost is `localhost`. WebAuthn needs a secure context, which `localhost` counts as.
@@ -41,6 +41,6 @@ The browser support card shows whether WebAuthn and a platform authenticator are
 
 ```bash
 npx nx serve demo      # serve the demo
-npx nx test demo       # run the DemoStore tests
+npx nx test demo       # run the demo's unit tests
 npx nx build demo      # production build
 ```
