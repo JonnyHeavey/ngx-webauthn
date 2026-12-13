@@ -10,6 +10,8 @@ import { useFakeCredentials } from '../../testing/fake-credentials';
 import {
   InvalidRemoteOptionsError,
   RemoteEndpointError,
+  TimeoutError,
+  UserCancelledError,
 } from '../errors/webauthn.errors';
 import type { WebAuthnConfig } from '../model';
 import { WEBAUTHN_CONFIG, createWebAuthnConfig } from '../model/service-config';
@@ -143,6 +145,17 @@ describe('WebAuthnService remote methods', () => {
         }
       );
 
+      it('B6: a NotAllowedError during the ceremony arrives as UserCancelledError', async () => {
+        fake.create.mockRejectedValueOnce(
+          new DOMException('dismissed', 'NotAllowedError')
+        );
+        const result = firstValueFrom(service.registerRemote({}));
+
+        http.expectOne(REGISTRATION_URL).flush(creationOptions);
+
+        await expect(result).rejects.toBeInstanceOf(UserCancelledError);
+      });
+
       it('errors with RemoteEndpointError for a network failure', async () => {
         const result = firstValueFrom(service.registerRemote({}));
 
@@ -237,6 +250,17 @@ describe('WebAuthnService remote methods', () => {
         expect(fake.get).not.toHaveBeenCalled();
       });
 
+      it('B6: a NotAllowedError during the ceremony arrives as UserCancelledError', async () => {
+        fake.get.mockRejectedValueOnce(
+          new DOMException('dismissed', 'NotAllowedError')
+        );
+        const result = firstValueFrom(service.authenticateRemote());
+
+        http.expectOne(AUTHENTICATION_URL).flush(requestOptions);
+
+        await expect(result).rejects.toBeInstanceOf(UserCancelledError);
+      });
+
       it.each([
         [401, 'Unauthorized'],
         [503, 'Service Unavailable'],
@@ -259,5 +283,55 @@ describe('WebAuthnService remote methods', () => {
         }
       );
     });
+  });
+});
+
+describe('WebAuthnService remote request timeout', () => {
+  useFakeCredentials();
+  let service: WebAuthnService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: WEBAUTHN_CONFIG,
+          useValue: createWebAuthnConfig(
+            { name: 'Test App', id: 'example.com' },
+            {
+              remoteEndpoints: {
+                registration: REGISTRATION_URL,
+                authentication: AUTHENTICATION_URL,
+                requestOptions: { timeout: 5 },
+              },
+            }
+          ),
+        },
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(WebAuthnService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('registerRemote errors with TimeoutError when the options request is slow', async () => {
+    const error = await firstValueFrom(service.registerRemote({})).catch(
+      (e: unknown) => e
+    );
+
+    expect(error).toBeInstanceOf(TimeoutError);
+    expect(http.expectOne(REGISTRATION_URL).cancelled).toBe(true);
+  });
+
+  it('authenticateRemote errors with TimeoutError when the options request is slow', async () => {
+    const error = await firstValueFrom(service.authenticateRemote()).catch(
+      (e: unknown) => e
+    );
+
+    expect(error).toBeInstanceOf(TimeoutError);
+    expect(http.expectOne(AUTHENTICATION_URL).cancelled).toBe(true);
   });
 });

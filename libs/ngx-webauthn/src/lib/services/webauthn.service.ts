@@ -11,7 +11,12 @@
 
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, from, throwError } from 'rxjs';
+import {
+  Observable,
+  TimeoutError as RxTimeoutError,
+  from,
+  throwError,
+} from 'rxjs';
 import { catchError, map, switchMap, timeout } from 'rxjs/operators';
 
 import type {
@@ -416,6 +421,9 @@ export class WebAuthnService {
 
     return this.http.post<unknown>(endpoint, request).pipe(
       timeout(timeoutMs),
+      catchError((error) =>
+        this.handleRemoteRequestError(error, endpoint, 'registration')
+      ),
       switchMap((body) =>
         this.register(
           parseRemoteOptions<
@@ -423,9 +431,6 @@ export class WebAuthnService {
             PublicKeyCredentialCreationOptions
           >(body, parseCreationOptions)
         )
-      ),
-      catchError((error) =>
-        this.handleRemoteError(error, endpoint, 'registration')
       )
     );
   }
@@ -468,6 +473,9 @@ export class WebAuthnService {
 
     return this.http.post<unknown>(endpoint, request || {}).pipe(
       timeout(timeoutMs),
+      catchError((error) =>
+        this.handleRemoteRequestError(error, endpoint, 'authentication')
+      ),
       switchMap((body) =>
         this.authenticate(
           parseRemoteOptions<
@@ -475,9 +483,6 @@ export class WebAuthnService {
             PublicKeyCredentialRequestOptions
           >(body, parseRequestOptions)
         )
-      ),
-      catchError((error) =>
-        this.handleRemoteError(error, endpoint, 'authentication')
       )
     );
   }
@@ -507,11 +512,12 @@ export class WebAuthnService {
   }
 
   /**
-   * Handles errors from remote HTTP requests
+   * Maps a failure of the options request. Only the request stage uses it, so
+   * a ceremony error never passes through here.
    * @private
    */
-  private handleRemoteError(
-    error: any,
+  private handleRemoteRequestError(
+    error: unknown,
     url: string,
     operation: 'registration' | 'authentication'
   ): Observable<never> {
@@ -530,19 +536,14 @@ export class WebAuthnService {
       );
     }
 
-    // Preserve InvalidRemoteOptionsError instances (validation errors)
-    if (error instanceof InvalidRemoteOptionsError) {
-      return throwError(() => error);
+    if (error instanceof RxTimeoutError) {
+      return throwError(
+        () =>
+          new TimeoutError(`The ${operation} options request timed out`, error)
+      );
     }
 
-    return throwError(
-      () =>
-        new WebAuthnError(
-          WebAuthnErrorType.UNKNOWN,
-          `Unexpected error during remote ${operation}`,
-          error
-        )
-    );
+    return throwError(() => error);
   }
 
   /**
