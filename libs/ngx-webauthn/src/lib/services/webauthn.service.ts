@@ -14,13 +14,16 @@ import { Injectable, inject } from '@angular/core';
 import {
   Observable,
   TimeoutError as RxTimeoutError,
+  defer,
   from,
   throwError,
 } from 'rxjs';
 import { catchError, map, switchMap, timeout } from 'rxjs/operators';
 
 import type {
+  AuthenticateCeremonyOptions,
   AuthenticateConfig,
+  RegisterCeremonyOptions,
   RegisterConfig,
   WebAuthnSupport,
 } from '../model';
@@ -31,7 +34,6 @@ import {
 
 import type { RemoteErrorContext } from '../errors/webauthn.errors';
 import {
-  AuthenticatorError,
   InvalidOptionsError,
   InvalidRemoteOptionsError,
   RemoteEndpointError,
@@ -44,6 +46,7 @@ import {
 
 import { WEBAUTHN_CONFIG } from '../model/service-config';
 
+import { createCredential, getCredential } from '../ceremony/ceremony';
 import {
   parseCreationOptions,
   parseRequestOptions,
@@ -54,13 +57,6 @@ import {
   getSupportedTransports,
   isWebAuthnSupported,
 } from '../support/support';
-
-/** Tells a credential from `create()` or `get()` from a `null` or other credential. */
-function isPublicKeyCredential(
-  credential: Credential | null
-): credential is PublicKeyCredential {
-  return credential !== null && credential.type === 'public-key';
-}
 
 /**
  * Tells JSON options from native options. `challenge` is required in both
@@ -243,7 +239,10 @@ export class WebAuthnService {
    * options with `buildRegistrationOptions`.
    *
    * @param options Native or JSON creation options
-   * @returns Observable of the standard `RegistrationResponseJSON`, ready to send to your server
+   * @param ceremony Optional `signal` that aborts the ceremony
+   * @returns Cold Observable of the standard `RegistrationResponseJSON`, ready to
+   * send to your server. The ceremony starts on subscribe; unsubscribing aborts it.
+   * A caller's aborted `signal` errors with `CeremonyAbortedError`.
    *
    * @throws {UnsupportedOperationError} When WebAuthn is not supported
    * @throws {InvalidOptionsError} When provided options are invalid
@@ -271,43 +270,41 @@ export class WebAuthnService {
   register(
     options:
       | PublicKeyCredentialCreationOptions
-      | PublicKeyCredentialCreationOptionsJSON
+      | PublicKeyCredentialCreationOptionsJSON,
+    ceremony?: RegisterCeremonyOptions
   ): Observable<RegistrationResponseJSON> {
-    if (!this.isSupported()) {
-      return throwError(
-        () =>
-          new UnsupportedOperationError(
-            'WebAuthn is not supported in this browser'
-          )
-      );
-    }
+    return defer(() => {
+      if (!this.isSupported()) {
+        return throwError(
+          () =>
+            new UnsupportedOperationError(
+              'WebAuthn is not supported in this browser'
+            )
+        );
+      }
 
-    let publicKey: PublicKeyCredentialCreationOptions;
-    try {
-      publicKey = isJSONForm<PublicKeyCredentialCreationOptionsJSON>(options)
-        ? parseCreationOptions(options)
-        : options;
-    } catch (error) {
-      return throwError(
-        () =>
-          new InvalidOptionsError(
-            'JSON creation options could not be parsed',
-            error as Error
-          )
-      );
-    }
+      let publicKey: PublicKeyCredentialCreationOptions;
+      try {
+        publicKey = isJSONForm<PublicKeyCredentialCreationOptionsJSON>(options)
+          ? parseCreationOptions(options)
+          : options;
+      } catch (error) {
+        return throwError(
+          () =>
+            new InvalidOptionsError(
+              'JSON creation options could not be parsed',
+              error as Error
+            )
+        );
+      }
 
-    return from(navigator.credentials.create({ publicKey })).pipe(
-      map((credential) => {
-        if (!isPublicKeyCredential(credential)) {
-          throw new AuthenticatorError(
-            'No credential returned from authenticator'
-          );
-        }
-        return toRegistrationJSON(credential);
-      }),
-      catchError((error) => throwError(() => toWebAuthnError(error, 'create')))
-    );
+      return createCredential(publicKey, ceremony?.signal).pipe(
+        map(toRegistrationJSON),
+        catchError((error) =>
+          throwError(() => toWebAuthnError(error, 'create'))
+        )
+      );
+    });
   }
 
   /**
@@ -321,7 +318,10 @@ export class WebAuthnService {
    * options with `buildAuthenticationOptions`.
    *
    * @param options Native or JSON request options
-   * @returns Observable of the standard `AuthenticationResponseJSON`, ready to send to your server
+   * @param ceremony Optional `signal` that aborts the ceremony
+   * @returns Cold Observable of the standard `AuthenticationResponseJSON`, ready to
+   * send to your server. The ceremony starts on subscribe; unsubscribing aborts it.
+   * A caller's aborted `signal` errors with `CeremonyAbortedError`.
    *
    * @throws {UnsupportedOperationError} When WebAuthn is not supported
    * @throws {InvalidOptionsError} When provided options are invalid
@@ -336,7 +336,7 @@ export class WebAuthnService {
    * // JSON options from your server
    * this.webAuthnService.authenticate(serverOptions).subscribe({
    *   next: (response) => {
-   *     console.log('Authentication successful:', response.credentialId);
+   *     console.log('Authentication successful:', response.id);
    *   },
    *   error: (error) => {
    *     if (error instanceof CeremonyNotAllowedError) {
@@ -349,43 +349,39 @@ export class WebAuthnService {
   authenticate(
     options:
       | PublicKeyCredentialRequestOptions
-      | PublicKeyCredentialRequestOptionsJSON
+      | PublicKeyCredentialRequestOptionsJSON,
+    ceremony?: AuthenticateCeremonyOptions
   ): Observable<AuthenticationResponseJSON> {
-    if (!this.isSupported()) {
-      return throwError(
-        () =>
-          new UnsupportedOperationError(
-            'WebAuthn is not supported in this browser'
-          )
-      );
-    }
+    return defer(() => {
+      if (!this.isSupported()) {
+        return throwError(
+          () =>
+            new UnsupportedOperationError(
+              'WebAuthn is not supported in this browser'
+            )
+        );
+      }
 
-    let publicKey: PublicKeyCredentialRequestOptions;
-    try {
-      publicKey = isJSONForm<PublicKeyCredentialRequestOptionsJSON>(options)
-        ? parseRequestOptions(options)
-        : options;
-    } catch (error) {
-      return throwError(
-        () =>
-          new InvalidOptionsError(
-            'JSON request options could not be parsed',
-            error as Error
-          )
-      );
-    }
+      let publicKey: PublicKeyCredentialRequestOptions;
+      try {
+        publicKey = isJSONForm<PublicKeyCredentialRequestOptionsJSON>(options)
+          ? parseRequestOptions(options)
+          : options;
+      } catch (error) {
+        return throwError(
+          () =>
+            new InvalidOptionsError(
+              'JSON request options could not be parsed',
+              error as Error
+            )
+        );
+      }
 
-    return from(navigator.credentials.get({ publicKey })).pipe(
-      map((credential) => {
-        if (!isPublicKeyCredential(credential)) {
-          throw new AuthenticatorError(
-            'No credential returned from authenticator'
-          );
-        }
-        return toAuthenticationJSON(credential);
-      }),
-      catchError((error) => throwError(() => toWebAuthnError(error, 'get')))
-    );
+      return getCredential(publicKey, ceremony?.signal).pipe(
+        map(toAuthenticationJSON),
+        catchError((error) => throwError(() => toWebAuthnError(error, 'get')))
+      );
+    });
   }
 
   /**
@@ -396,6 +392,7 @@ export class WebAuthnService {
    * standard WebAuthn registration flow.
    *
    * @param request Data to send to server (can be any object your server expects)
+   * @param ceremony Optional `signal` that reaches the ceremony
    * @template T Type constraint for the request payload
    * @returns Observable containing the registration response. Every failure
    * arrives as an error on the Observable; the call itself does not throw.
@@ -425,7 +422,8 @@ export class WebAuthnService {
    * ```
    */
   registerRemote<T extends object>(
-    request: T
+    request: T,
+    ceremony?: RegisterCeremonyOptions
   ): Observable<RegistrationResponseJSON> {
     const endpoint = this.config.remoteEndpoints?.registration;
     if (!endpoint) {
@@ -448,7 +446,8 @@ export class WebAuthnService {
           parseRemoteOptions<
             PublicKeyCredentialCreationOptionsJSON,
             PublicKeyCredentialCreationOptions
-          >(body, parseCreationOptions)
+          >(body, parseCreationOptions),
+          ceremony
         )
       )
     );
@@ -462,6 +461,7 @@ export class WebAuthnService {
    * standard WebAuthn authentication flow.
    *
    * @param request Optional data to send to server (defaults to empty object)
+   * @param ceremony Optional `signal` that reaches the ceremony
    * @template T Type constraint for the request payload
    * @returns Observable containing the authentication response. Every failure
    * arrives as an error on the Observable; the call itself does not throw.
@@ -484,7 +484,8 @@ export class WebAuthnService {
    * ```
    */
   authenticateRemote<T extends object>(
-    request?: T
+    request?: T,
+    ceremony?: AuthenticateCeremonyOptions
   ): Observable<AuthenticationResponseJSON> {
     const endpoint = this.config.remoteEndpoints?.authentication;
     if (!endpoint) {
@@ -507,7 +508,8 @@ export class WebAuthnService {
           parseRemoteOptions<
             PublicKeyCredentialRequestOptionsJSON,
             PublicKeyCredentialRequestOptions
-          >(body, parseRequestOptions)
+          >(body, parseRequestOptions),
+          ceremony
         )
       )
     );

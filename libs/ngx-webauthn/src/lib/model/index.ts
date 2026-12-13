@@ -15,8 +15,10 @@ export {
 
 // Operation configuration
 export type {
+  AuthenticateCeremonyOptions,
   AuthenticateConfig,
   PresetName,
+  RegisterCeremonyOptions,
   RegisterConfig,
 } from './operation-config';
 

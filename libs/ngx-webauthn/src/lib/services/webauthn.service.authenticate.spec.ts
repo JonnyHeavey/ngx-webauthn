@@ -12,7 +12,9 @@ import {
 } from '../../testing/fake-credentials';
 import {
   AuthenticatorError,
+  CeremonyAbortedError,
   UnsupportedOperationError,
+  WebAuthnError,
 } from '../errors/webauthn.errors';
 import { WEBAUTHN_CONFIG, createWebAuthnConfig } from '../model/service-config';
 import { WebAuthnService } from './webauthn.service';
@@ -132,6 +134,59 @@ describe('WebAuthnService authentication response', () => {
     });
   });
 
+  describe('cancellation', () => {
+    it('does not call get() until subscribe', () => {
+      service.authenticate(requestOptions);
+
+      expect(fake.get).not.toHaveBeenCalled();
+    });
+
+    it('passes publicKey and a signal to get()', async () => {
+      await firstValueFrom(service.authenticate(requestOptions));
+
+      expect(fake.get).toHaveBeenCalledWith({
+        publicKey: requestOptions,
+        signal: expect.any(AbortSignal),
+      });
+    });
+
+    it('aborts get() when the subscriber unsubscribes', () => {
+      let browserSignal: AbortSignal | null | undefined;
+      fake.get.mockImplementation((options) => {
+        browserSignal = options?.signal;
+        return new Promise(() => undefined);
+      });
+
+      service.authenticate(requestOptions).subscribe().unsubscribe();
+
+      expect(browserSignal?.aborted).toBe(true);
+    });
+
+    it("errors with CeremonyAbortedError when the caller's signal is aborted", async () => {
+      await expect(
+        firstValueFrom(
+          service.authenticate(requestOptions, { signal: AbortSignal.abort() })
+        )
+      ).rejects.toBeInstanceOf(CeremonyAbortedError);
+      expect(fake.get).not.toHaveBeenCalled();
+    });
+
+    it('D17: a synchronous throw from get() arrives on the error channel', async () => {
+      fake.get.mockImplementation(() => {
+        throw new TypeError('boom');
+      });
+      let result!: ReturnType<typeof service.authenticate>;
+
+      expect(
+        () => (result = service.authenticate(requestOptions))
+      ).not.toThrow();
+
+      await expect(firstValueFrom(result)).rejects.toBeInstanceOf(
+        WebAuthnError
+      );
+    });
+  });
+
   describe('authenticateRemote', () => {
     const serverOptions: PublicKeyCredentialRequestOptionsJSON = {
       challenge: 'BQYHCA',
@@ -143,6 +198,16 @@ describe('WebAuthnService authentication response', () => {
       http.expectOne(AUTHENTICATION_URL).flush(serverOptions);
 
       expect(await result).toStrictEqual(standardResponse);
+    });
+
+    it("passes the caller's signal on to the ceremony", async () => {
+      const result = firstValueFrom(
+        service.authenticateRemote({}, { signal: AbortSignal.abort() })
+      );
+      http.expectOne(AUTHENTICATION_URL).flush(serverOptions);
+
+      await expect(result).rejects.toBeInstanceOf(CeremonyAbortedError);
+      expect(fake.get).not.toHaveBeenCalled();
     });
 
     it('gives AuthenticatorError for a null credential', async () => {

@@ -121,3 +121,19 @@ export interface AuthenticateConfig
   // from the Partial<Pick<...>> This eliminates duplication while maintaining
   // full type safety and compatibility with standard WebAuthn types
 }
+
+/**
+ * The second argument of `register` and `registerRemote`: the browser's own
+ * `CredentialCreationOptions` field for cancelling the ceremony.
+ */
+export type RegisterCeremonyOptions = Pick<CredentialCreationOptions, 'signal'>;
+
+/**
+ * The second argument of `authenticate` and `authenticateRemote`: the browser's
+ * own `CredentialRequestOptions` field for cancelling the ceremony. Passkey
+ * autofill adds `mediation` in a later release step.
+ */
+export type AuthenticateCeremonyOptions = Pick<
+  CredentialRequestOptions,
+  'signal'
+>;

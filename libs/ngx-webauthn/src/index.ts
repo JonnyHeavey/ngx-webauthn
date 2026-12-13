@@ -17,8 +17,10 @@ export { provideWebAuthn } from './lib/providers/webauthn.providers';
 
 // Core models
 export type {
+  AuthenticateCeremonyOptions,
   AuthenticateConfig,
   PresetName,
+  RegisterCeremonyOptions,
   RegisterConfig,
   WebAuthnSupport,
 } from './lib/model';

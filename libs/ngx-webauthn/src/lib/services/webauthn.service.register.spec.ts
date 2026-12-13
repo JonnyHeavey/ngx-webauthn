@@ -10,7 +10,11 @@ import {
   fakeRegistrationCredential,
   useFakeCredentials,
 } from '../../testing/fake-credentials';
-import { AuthenticatorError } from '../errors/webauthn.errors';
+import {
+  AuthenticatorError,
+  CeremonyAbortedError,
+  WebAuthnError,
+} from '../errors/webauthn.errors';
 import { WEBAUTHN_CONFIG, createWebAuthnConfig } from '../model/service-config';
 import { WebAuthnService } from './webauthn.service';
 
@@ -124,6 +128,57 @@ describe('WebAuthnService registration response', () => {
     });
   });
 
+  describe('cancellation', () => {
+    it('does not call create() until subscribe', () => {
+      service.register(creationOptions);
+
+      expect(fake.create).not.toHaveBeenCalled();
+    });
+
+    it('passes publicKey and a signal to create()', async () => {
+      await firstValueFrom(service.register(creationOptions));
+
+      expect(fake.create).toHaveBeenCalledWith({
+        publicKey: creationOptions,
+        signal: expect.any(AbortSignal),
+      });
+    });
+
+    it('aborts create() when the subscriber unsubscribes', () => {
+      let browserSignal: AbortSignal | null | undefined;
+      fake.create.mockImplementation((options) => {
+        browserSignal = options?.signal;
+        return new Promise(() => undefined);
+      });
+
+      service.register(creationOptions).subscribe().unsubscribe();
+
+      expect(browserSignal?.aborted).toBe(true);
+    });
+
+    it("errors with CeremonyAbortedError when the caller's signal is aborted", async () => {
+      await expect(
+        firstValueFrom(
+          service.register(creationOptions, { signal: AbortSignal.abort() })
+        )
+      ).rejects.toBeInstanceOf(CeremonyAbortedError);
+      expect(fake.create).not.toHaveBeenCalled();
+    });
+
+    it('D17: a synchronous throw from create() arrives on the error channel', async () => {
+      fake.create.mockImplementation(() => {
+        throw new TypeError('boom');
+      });
+      let result!: ReturnType<typeof service.register>;
+
+      expect(() => (result = service.register(creationOptions))).not.toThrow();
+
+      await expect(firstValueFrom(result)).rejects.toBeInstanceOf(
+        WebAuthnError
+      );
+    });
+  });
+
   describe('registerRemote', () => {
     const serverOptions: PublicKeyCredentialCreationOptionsJSON = {
       rp: { name: 'Test App', id: 'example.com' },
@@ -137,6 +192,16 @@ describe('WebAuthnService registration response', () => {
       http.expectOne(REGISTRATION_URL).flush(serverOptions);
 
       expect(await result).toStrictEqual(standardResponse);
+    });
+
+    it("passes the caller's signal on to the ceremony", async () => {
+      const result = firstValueFrom(
+        service.registerRemote({}, { signal: AbortSignal.abort() })
+      );
+      http.expectOne(REGISTRATION_URL).flush(serverOptions);
+
+      await expect(result).rejects.toBeInstanceOf(CeremonyAbortedError);
+      expect(fake.create).not.toHaveBeenCalled();
     });
 
     it('gives AuthenticatorError for a null credential', async () => {
