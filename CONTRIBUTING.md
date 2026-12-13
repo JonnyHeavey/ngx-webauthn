@@ -22,16 +22,19 @@ npm ci
 
 ### Commands
 
-| Command                              | What it does                                    |
-| ------------------------------------ | ----------------------------------------------- |
-| `npx nx run-many -t lint test build` | Lint, test and build every project              |
-| `npx nx test ngx-webauthn`           | Run the library's Jest tests                    |
-| `npx nx lint ngx-webauthn`           | Lint the library                                |
-| `npx nx build ngx-webauthn`          | Build the library into `dist/libs/ngx-webauthn` |
-| `npx nx serve demo`                  | Serve the demo app                              |
-| `npx nx serve webauthn-backend`      | Run the demo backend                            |
-| `npx prettier --check .`             | Check formatting                                |
-| `npx prettier --write .`             | Format the files                                |
+| Command                              | What it does                                             |
+| ------------------------------------ | -------------------------------------------------------- |
+| `npx nx format:check --all`          | Check formatting, as CI does                             |
+| `npx nx run-many -t lint build`      | Lint and build every project, as CI does                 |
+| `npx nx run-many -t test --coverage` | Test every project; the library has a coverage threshold |
+| `npx nx test ngx-webauthn`           | Run the library's Jest tests                             |
+| `npx nx lint ngx-webauthn`           | Lint the library                                         |
+| `npx nx build ngx-webauthn`          | Build the library into `dist/libs/ngx-webauthn`          |
+| `npx nx serve demo`                  | Serve the demo app                                       |
+| `npx nx serve webauthn-backend`      | Run the demo backend                                     |
+| `npx nx format:write --all`          | Format the files                                         |
+
+CI runs the first three commands, in that order, on every pull request. A pull request needs them green. Use the Nx format command, not `npx prettier --check .`: Prettier also reads untracked and ignored files, which CI never sees.
 
 ### Commit messages
 
@@ -45,13 +48,22 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). The
 
 Only the maintainer releases. The release is a manual GitHub Actions workflow, `.github/workflows/release.yml`. No push, tag or merge starts it.
 
-1. Start the Release workflow from the Actions tab, on `main`.
-2. Read the dry run.
+1. Start the Release workflow from the Actions tab, on `main`. The workflow refuses to run on any other branch.
+2. Read the dry run. It runs the CI checks (`nx format:check --all`, `nx run-many -t lint build`, `nx run-many -t test --coverage`), then shows the version, the changelog entry, the tag and the GitHub release that Nx would create, and the `npm publish` that it would run. It changes and publishes nothing.
 3. Start it again with `dry-run` off to publish.
 
 The `dry-run` input is on by default, so the first run publishes nothing.
 
-The workflow publishes `ngx-webauthn` to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers), so there is no `NPM_TOKEN` secret. The maintainer registers the repo and `release.yml` as a trusted publisher on npmjs.com once, before the first publish.
+A real run does these steps, in order:
+
+1. Runs the same CI checks and stops if one fails.
+2. Runs `nx release --projects=ngx-webauthn --skip-publish`. This derives the version from the conventional commits since the last `ngx-webauthn@<version>` tag, updates `libs/ngx-webauthn/package.json`, writes `CHANGELOG.md`, commits, tags, pushes to `main` and creates the GitHub release.
+3. Builds the library at the new version with `nx run ngx-webauthn:build`.
+4. Publishes `dist/libs/ngx-webauthn` to npm with `nx release publish --projects=ngx-webauthn`.
+
+The version bump comes from the commit messages (see above), so a breaking change must carry `!` or a `BREAKING CHANGE:` footer to produce a major release.
+
+The workflow publishes `ngx-webauthn` to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers), so there is no `NPM_TOKEN` secret. The maintainer registers the repo and `release.yml` as a trusted publisher on npmjs.com once, before the first publish. The workflow pushes the release commit to `main` with the workflow token, so `main` must allow that push.
 
 Nx release writes the new entry in `CHANGELOG.md` and the GitHub release from the commits since the last `ngx-webauthn@<version>` tag. Do not edit `CHANGELOG.md` by hand for an unreleased version.
 
