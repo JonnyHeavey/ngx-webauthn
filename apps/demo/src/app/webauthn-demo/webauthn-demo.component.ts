@@ -20,7 +20,6 @@ import {
   InvalidRemoteOptionsError,
   PresetName,
   RegisterConfig,
-  RegistrationResponse,
   RemoteEndpointError,
   UnsupportedOperationError,
   UserCancelledError,
@@ -477,15 +476,14 @@ interface StoredCredential {
                   <div class="result-content">
                     <p>
                       <strong>Credential ID:</strong>
-                      {{
-                        lastRegistrationResult()!.credentialId.substring(0, 20)
-                      }}...
+                      {{ lastRegistrationResult()!.id.substring(0, 20) }}...
                     </p>
                     <p>
                       <strong>Transports:</strong>
                       {{
-                        lastRegistrationResult()!.transports?.join(', ') ||
-                          'None'
+                        lastRegistrationResult()!.response.transports.join(
+                          ', '
+                        ) || 'None'
                       }}
                     </p>
                     <p>
@@ -1664,7 +1662,7 @@ export class WebAuthnDemoComponent {
 
   isRegistering = signal(false);
   isAuthenticating = signal(false);
-  lastRegistrationResult = signal<RegistrationResponse | null>(null);
+  lastRegistrationResult = signal<RegistrationResponseJSON | null>(null);
   lastAuthenticationResult = signal<AuthenticationResponse | null>(null);
   storedCredentials = signal<StoredCredential[]>([]);
 
@@ -1829,18 +1827,18 @@ export class WebAuthnDemoComponent {
   /**
    * Verify registration with backend
    */
-  verifyRegistration(response: RegistrationResponse): void {
+  verifyRegistration(response: RegistrationResponseJSON): void {
     fetch('http://localhost:3001/api/webauthn/register/verify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(response),
+      body: JSON.stringify({ response }),
     })
       .then((res) => res.json())
       .then((result) => {
-        if (result.success) {
+        if (result.verified) {
           console.log('Registration verified by backend');
         } else {
-          console.error('Registration verification failed:', result.message);
+          console.error('Registration verification failed:', result.error);
         }
       })
       .catch((error) => {
@@ -1913,13 +1911,13 @@ export class WebAuthnDemoComponent {
     }
   }
 
-  private saveCredential(result: RegistrationResponse): void {
+  private saveCredential(result: RegistrationResponseJSON): void {
     const credential: StoredCredential = {
-      id: result.credentialId,
+      id: result.id,
       name: this.registrationForm.username,
       displayName: this.registrationForm.displayName,
       createdAt: new Date(),
-      transports: result.transports?.map(String) || [],
+      transports: result.response.transports,
     };
 
     const current = this.storedCredentials();
@@ -2178,7 +2176,7 @@ export class WebAuthnDemoComponent {
     };
 
     this.webAuthnService.register(customOptions).subscribe({
-      next: (result: RegistrationResponse) => {
+      next: (result) => {
         this.lastRegistrationResult.set(result);
         this.saveCredential(result);
         this.snackBar.open('Registration successful!', 'Close', {

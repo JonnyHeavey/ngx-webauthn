@@ -23,8 +23,6 @@ export type {
 // Response interfaces (includes both raw and enhanced responses)
 export type {
   AuthenticationResponse,
-  RegistrationResponse,
   WebAuthnAuthenticationResult,
-  WebAuthnRegistrationResult,
   WebAuthnSupport,
 } from './response';

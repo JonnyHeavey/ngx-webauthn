@@ -21,9 +21,7 @@ import { catchError, map, switchMap, timeout } from 'rxjs/operators';
 
 import type {
   AuthenticationResponse,
-  RegistrationResponse,
   WebAuthnAuthenticationResult,
-  WebAuthnRegistrationResult,
   WebAuthnSupport,
 } from '../model';
 
@@ -54,6 +52,7 @@ import { encodeBase64url } from '../ceremony/base64url';
 import {
   parseCreationOptions,
   parseRequestOptions,
+  toRegistrationJSON,
 } from '../ceremony/credential-json';
 import {
   getSupportedTransports,
@@ -242,7 +241,7 @@ export class WebAuthnService {
    * options with `buildRegistrationOptions`.
    *
    * @param options Native or JSON creation options
-   * @returns Observable containing the registration response with credential details
+   * @returns Observable of the standard `RegistrationResponseJSON`, ready to send to your server
    *
    * @throws {UnsupportedOperationError} When WebAuthn is not supported
    * @throws {InvalidOptionsError} When provided options are invalid
@@ -256,7 +255,7 @@ export class WebAuthnService {
    * // JSON options from your server
    * this.webAuthnService.register(serverOptions).subscribe({
    *   next: (response) => {
-   *     console.log('Registration successful:', response.credentialId);
+   *     console.log('Registration successful:', response.id);
    *   },
    *   error: (error) => {
    *     if (error instanceof UserCancelledError) {
@@ -270,7 +269,7 @@ export class WebAuthnService {
     options:
       | PublicKeyCredentialCreationOptions
       | PublicKeyCredentialCreationOptionsJSON
-  ): Observable<RegistrationResponse> {
+  ): Observable<RegistrationResponseJSON> {
     if (!this.isSupported()) {
       return throwError(
         () =>
@@ -296,7 +295,14 @@ export class WebAuthnService {
     }
 
     return from(navigator.credentials.create({ publicKey })).pipe(
-      map((credential) => this.processRegistrationResult(credential)),
+      map((credential) => {
+        if (!isPublicKeyCredential(credential)) {
+          throw new AuthenticatorError(
+            'No credential returned from authenticator'
+          );
+        }
+        return toRegistrationJSON(credential);
+      }),
       catchError((error) => this.handleWebAuthnError(error))
     );
   }
@@ -409,7 +415,7 @@ export class WebAuthnService {
    */
   registerRemote<T extends object>(
     request: T
-  ): Observable<RegistrationResponse> {
+  ): Observable<RegistrationResponseJSON> {
     const endpoint = this.config.remoteEndpoints?.registration;
     if (!endpoint) {
       return throwError(
@@ -541,150 +547,6 @@ export class WebAuthnService {
   }
 
   /**
-   * Validates that the credential is a valid PublicKeyCredential.
-   *
-   * @param credential Raw credential from navigator.credentials.create()
-   * @returns Validated PublicKeyCredential
-   * @throws {AuthenticatorError} When credential is invalid or null
-   * @private
-   */
-  private validateRegistrationCredential(
-    credential: Credential | null
-  ): PublicKeyCredential {
-    if (!isPublicKeyCredential(credential)) {
-      throw new AuthenticatorError('No credential returned from authenticator');
-    }
-    return credential;
-  }
-
-  /**
-   * Extracts basic credential information (ID and transports).
-   *
-   * @param credential Validated PublicKeyCredential
-   * @returns Object containing credential ID and supported transports
-   * @private
-   */
-  private extractCredentialInfo(credential: PublicKeyCredential): {
-    credentialId: string;
-    transports: AuthenticatorTransport[];
-  } {
-    const response = credential.response as AuthenticatorAttestationResponse;
-
-    return {
-      credentialId: encodeBase64url(credential.rawId),
-      transports: (response.getTransports?.() ||
-        []) as AuthenticatorTransport[],
-    };
-  }
-
-  /**
-   * Safely extracts the public key with proper error handling.
-   *
-   * @param response AuthenticatorAttestationResponse
-   * @returns Public key as base64url string, or undefined if extraction fails
-   * @private
-   */
-  private extractPublicKey(
-    response: AuthenticatorAttestationResponse
-  ): string | undefined {
-    try {
-      const publicKeyBuffer = response.getPublicKey?.();
-      if (publicKeyBuffer) {
-        return encodeBase64url(publicKeyBuffer);
-      }
-    } catch {
-      // Public key extraction failed - this is okay, not all algorithms are supported
-      // Some authenticators or algorithms don't provide extractable public keys
-    }
-
-    return undefined;
-  }
-
-  /**
-   * Creates the complete raw WebAuthn response for advanced use cases.
-   * Provides access to all WebAuthn data including attestation objects and metadata.
-   *
-   * @param credential Validated PublicKeyCredential
-   * @param credentialId Already extracted credential ID
-   * @param publicKey Extracted public key (may be undefined)
-   * @returns Complete WebAuthnRegistrationResult with all WebAuthn data
-   * @private
-   */
-  private createRawRegistrationResponse(
-    credential: PublicKeyCredential,
-    credentialId: string,
-    publicKey: string | undefined
-  ): WebAuthnRegistrationResult {
-    const response = credential.response as AuthenticatorAttestationResponse;
-
-    return {
-      credentialId,
-      publicKey: publicKey || encodeBase64url(new ArrayBuffer(0)), // Clean fallback
-      attestationObject: encodeBase64url(response.attestationObject),
-      clientDataJSON: encodeBase64url(response.clientDataJSON),
-      transports: (response.getTransports?.() ||
-        []) as AuthenticatorTransport[],
-    };
-  }
-
-  /**
-   * Assembles the final registration response.
-   * Combines all extracted data into the final response format.
-   *
-   * @param credentialInfo Basic credential information
-   * @param publicKey Extracted public key
-   * @param rawResponse Raw WebAuthn response
-   * @returns Complete RegistrationResponse
-   * @private
-   */
-  private assembleRegistrationResponse(
-    credentialInfo: {
-      credentialId: string;
-      transports: AuthenticatorTransport[];
-    },
-    publicKey: string | undefined,
-    rawResponse: WebAuthnRegistrationResult
-  ): RegistrationResponse {
-    return {
-      success: true,
-      credentialId: credentialInfo.credentialId,
-      publicKey,
-      transports: credentialInfo.transports,
-      rawResponse,
-    };
-  }
-
-  /**
-   * Processes the result of a WebAuthn registration operation.
-   * Converts the browser credential response into a structured RegistrationResponse.
-   *
-   * @param credential The credential returned by navigator.credentials.create()
-   * @returns Structured registration response with parsed credential data
-   * @throws {AuthenticatorError} When credential creation fails or returns null
-   * @private
-   */
-  private processRegistrationResult(
-    credential: Credential | null
-  ): RegistrationResponse {
-    const validCredential = this.validateRegistrationCredential(credential);
-    const credentialInfo = this.extractCredentialInfo(validCredential);
-    const response =
-      validCredential.response as AuthenticatorAttestationResponse;
-    const publicKey = this.extractPublicKey(response);
-    const rawResponse = this.createRawRegistrationResponse(
-      validCredential,
-      credentialInfo.credentialId,
-      publicKey
-    );
-
-    return this.assembleRegistrationResponse(
-      credentialInfo,
-      publicKey,
-      rawResponse
-    );
-  }
-
-  /**
    * Processes the result of a WebAuthn authentication operation.
    * Converts the browser credential response into a structured AuthenticationResponse.
    *
@@ -734,6 +596,10 @@ export class WebAuthnService {
    * @private
    */
   private handleWebAuthnError(error: unknown): Observable<never> {
+    if (error instanceof WebAuthnError) {
+      return throwError(() => error);
+    }
+
     if (error instanceof DOMException) {
       return this.handleDOMException(error);
     }

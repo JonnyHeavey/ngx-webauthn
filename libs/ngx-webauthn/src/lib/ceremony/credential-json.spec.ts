@@ -1,5 +1,12 @@
-import { useFakeCredentials } from '../../testing/fake-credentials';
-import { parseCreationOptions, parseRequestOptions } from './credential-json';
+import {
+  fakeRegistrationCredential,
+  useFakeCredentials,
+} from '../../testing/fake-credentials';
+import {
+  parseCreationOptions,
+  parseRequestOptions,
+  toRegistrationJSON,
+} from './credential-json';
 
 /** 'AQIDBA' in base64url. */
 const BYTES_1234 = new Uint8Array([1, 2, 3, 4]).buffer;
@@ -223,5 +230,118 @@ describe('credential-json', () => {
 
       expect(() => parseRequestOptions(json)).toThrow(TypeError);
     });
+  });
+});
+
+describe('toRegistrationJSON', () => {
+  /** What the fake registration credential gives, as the standard JSON. */
+  const FAKE_CREDENTIAL_JSON: RegistrationResponseJSON = {
+    id: 'AQIDBA',
+    rawId: 'AQIDBA',
+    type: 'public-key',
+    authenticatorAttachment: 'platform',
+    clientExtensionResults: {},
+    response: {
+      clientDataJSON: 'CgsM',
+      attestationObject: 'FBUW',
+      authenticatorData: 'KCkq',
+      transports: ['internal'],
+      publicKey: 'Hh8g',
+      publicKeyAlgorithm: -7,
+    },
+  };
+
+  function credentialWith(
+    overrides: Partial<{
+      toJSON: () => unknown;
+      extensionResults: AuthenticationExtensionsClientOutputs;
+      attachment: string | null;
+      publicKey: ArrayBuffer | null;
+    }> = {}
+  ): PublicKeyCredential {
+    const credential = fakeRegistrationCredential() as unknown as Record<
+      string,
+      unknown
+    >;
+    const response = credential['response'] as Record<string, unknown>;
+    if (overrides.toJSON) {
+      credential['toJSON'] = overrides.toJSON;
+    }
+    if (overrides.extensionResults) {
+      credential['getClientExtensionResults'] = () =>
+        overrides.extensionResults;
+    }
+    if (overrides.attachment !== undefined) {
+      credential['authenticatorAttachment'] = overrides.attachment;
+    }
+    if (overrides.publicKey !== undefined) {
+      response['getPublicKey'] = () => overrides.publicKey;
+    }
+    return credential as unknown as PublicKeyCredential;
+  }
+
+  it('returns the result of toJSON() where the credential has it', () => {
+    const native = { id: 'native' } as unknown as RegistrationResponseJSON;
+    const toJSON = jest.fn(() => native);
+
+    expect(toRegistrationJSON(credentialWith({ toJSON }))).toBe(native);
+    expect(toJSON).toHaveBeenCalledTimes(1);
+  });
+
+  it('converts by hand where the credential has no toJSON()', () => {
+    expect(toRegistrationJSON(credentialWith())).toStrictEqual(
+      FAKE_CREDENTIAL_JSON
+    );
+  });
+
+  it('gives the fallback result where toJSON() throws', () => {
+    const toJSON = jest.fn(() => {
+      throw new TypeError('toJSON is broken');
+    });
+
+    expect(toRegistrationJSON(credentialWith({ toJSON }))).toStrictEqual(
+      FAKE_CREDENTIAL_JSON
+    );
+    expect(toJSON).toHaveBeenCalledTimes(1);
+  });
+
+  it('encodes the binary extension results as base64url', () => {
+    const credential = credentialWith({
+      extensionResults: {
+        credProps: { rk: true },
+        prf: {
+          enabled: true,
+          results: {
+            first: new Uint8Array([1, 2, 3, 4]).buffer,
+            second: new Uint8Array([5, 6, 7, 8]),
+          },
+        },
+        largeBlob: {
+          blob: new Uint8Array([0xfb, 0xff, 0xbf]).buffer,
+          supported: true,
+        },
+      },
+    });
+
+    expect(toRegistrationJSON(credential).clientExtensionResults).toStrictEqual(
+      {
+        credProps: { rk: true },
+        prf: { enabled: true, results: { first: 'AQIDBA', second: 'BQYHCA' } },
+        largeBlob: { blob: '-_-_', supported: true },
+      }
+    );
+  });
+
+  it('leaves out the public key and the attachment that the credential lacks', () => {
+    const expected: RegistrationResponseJSON = {
+      ...FAKE_CREDENTIAL_JSON,
+      response: { ...FAKE_CREDENTIAL_JSON.response },
+    };
+    delete expected.authenticatorAttachment;
+    delete expected.response.publicKey;
+
+    expect(
+      toRegistrationJSON(credentialWith({ publicKey: null, attachment: null }))
+    ).toStrictEqual(expected);
   });
 });

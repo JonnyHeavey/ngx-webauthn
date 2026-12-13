@@ -6,18 +6,6 @@
  */
 
 /**
- * Raw result of WebAuthn registration
- * Simplified version with all ArrayBuffers converted to Base64URL strings for easier handling
- */
-export interface WebAuthnRegistrationResult {
-  credentialId: string; // Base64URL encoded
-  publicKey: string; // Base64URL encoded
-  attestationObject: string; // Base64URL encoded
-  clientDataJSON: string; // Base64URL encoded
-  transports?: AuthenticatorTransport[];
-}
-
-/**
  * Raw result of WebAuthn authentication
  * Simplified version with all ArrayBuffers converted to Base64URL strings for easier handling
  */
@@ -27,39 +15,6 @@ export interface WebAuthnAuthenticationResult {
   clientDataJSON: string; // Base64URL encoded
   signature: string; // Base64URL encoded
   userHandle?: string; // Base64URL encoded
-}
-
-/**
- * Enhanced registration response with clean, developer-friendly format
- * Used by the high-level register() method
- */
-export interface RegistrationResponse {
-  /**
-   * Whether the registration was successful
-   */
-  success: boolean;
-
-  /**
-   * The credential ID as a base64url string
-   */
-  credentialId: string;
-
-  /**
-   * The public key as a base64url string (if available)
-   * May be undefined if the algorithm is not supported by the user agent
-   */
-  publicKey?: string;
-
-  /**
-   * Available transport methods for this credential
-   */
-  transports?: AuthenticatorTransport[];
-
-  /**
-   * Complete raw WebAuthn response for advanced use cases
-   * Provides access to all WebAuthn data including attestation objects, metadata, etc.
-   */
-  rawResponse?: WebAuthnRegistrationResult;
 }
 
 /**

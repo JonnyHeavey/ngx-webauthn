@@ -282,46 +282,6 @@ describe('WebAuthnService', () => {
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
     };
 
-    it('should handle credential without public key', (done) => {
-      const mockCredential = new MockPublicKeyCredential(new ArrayBuffer(32), {
-        attestationObject: new ArrayBuffer(64),
-        clientDataJSON: new ArrayBuffer(64),
-        getPublicKey: () => null,
-        getTransports: () => ['usb'],
-      });
-
-      mockCredentials.create.mockResolvedValue(mockCredential);
-
-      service.register(mockCreationOptions).subscribe({
-        next: (result) => {
-          expect(result.success).toBe(true);
-          expect(result.publicKey).toBeUndefined();
-          done();
-        },
-        error: done,
-      });
-    });
-
-    it('should handle credential without transport information', (done) => {
-      const mockCredential = new MockPublicKeyCredential(new ArrayBuffer(32), {
-        attestationObject: new ArrayBuffer(64),
-        clientDataJSON: new ArrayBuffer(64),
-        getPublicKey: () => new ArrayBuffer(64),
-        getTransports: undefined,
-      });
-
-      mockCredentials.create.mockResolvedValue(mockCredential);
-
-      service.register(mockCreationOptions).subscribe({
-        next: (result) => {
-          expect(result.success).toBe(true);
-          expect(result.transports).toEqual([]);
-          done();
-        },
-        error: done,
-      });
-    });
-
     it('should throw error when WebAuthn is not supported', (done) => {
       jest.spyOn(service, 'isSupported').mockReturnValue(false);
 
@@ -461,33 +421,6 @@ describe('WebAuthnService', () => {
       });
     });
 
-    it('should handle null credential response', (done) => {
-      mockCredentials.create.mockResolvedValue(null);
-
-      service.register(mockCreationOptions).subscribe({
-        next: () => done(new Error('Should not emit value')),
-        error: (error) => {
-          expect(error).toBeInstanceOf(WebAuthnError);
-          expect(error.message).toContain('Unexpected error');
-          done();
-        },
-      });
-    });
-
-    it('should handle non-PublicKeyCredential response', (done) => {
-      const invalidCredential = { type: 'invalid' };
-      mockCredentials.create.mockResolvedValue(invalidCredential);
-
-      service.register(mockCreationOptions).subscribe({
-        next: () => done(new Error('Should not emit value')),
-        error: (error) => {
-          expect(error).toBeInstanceOf(WebAuthnError);
-          expect(error.message).toContain('Unexpected error');
-          done();
-        },
-      });
-    });
-
     it('should handle unexpected errors', (done) => {
       const unexpectedError = new Error('Unexpected error');
       mockCredentials.create.mockRejectedValue(unexpectedError);
@@ -564,8 +497,7 @@ describe('WebAuthnService', () => {
       service.authenticate(mockRequestOptions).subscribe({
         next: () => done(new Error('Should not emit value')),
         error: (error) => {
-          expect(error).toBeInstanceOf(WebAuthnError);
-          expect(error.message).toContain('Unexpected error');
+          expect(error).toBeInstanceOf(AuthenticatorError);
           done();
         },
       });
@@ -585,81 +517,6 @@ describe('WebAuthnService', () => {
           done();
         },
       });
-    });
-  });
-
-  describe('edge cases and private methods', () => {
-    it('should handle public key extraction failure gracefully', (done) => {
-      const mockCredential = new MockPublicKeyCredential(new ArrayBuffer(32), {
-        attestationObject: new ArrayBuffer(64),
-        clientDataJSON: new ArrayBuffer(64),
-        getPublicKey: () => {
-          throw new Error('Public key extraction failed');
-        },
-        getTransports: () => ['usb'],
-      });
-
-      mockCredentials.create.mockResolvedValue(mockCredential);
-
-      service
-        .register(
-          service.buildRegistrationOptions({
-            username: 'test',
-            userId: new Uint8Array([9, 8, 7, 6]),
-            preset: 'passkey',
-            rp: { name: 'Test' },
-            challenge: new Uint8Array([1, 2, 3, 4]),
-          })
-        )
-        .subscribe({
-          next: (response) => {
-            // FIXED: Registration should succeed even when public key extraction fails
-            expect(response.success).toBe(true);
-            expect(response.publicKey).toBeUndefined(); // Public key should be undefined
-            expect(response.credentialId).toBeTruthy();
-            expect(response.transports).toEqual(['usb']);
-            done();
-          },
-          error: (error) => {
-            done(error); // Should not reach here
-          },
-        });
-    });
-
-    it('should properly convert ArrayBuffer to base64url', (done) => {
-      const testBuffer = new ArrayBuffer(4);
-      const view = new Uint8Array(testBuffer);
-      view[0] = 72; // 'H'
-      view[1] = 101; // 'e'
-      view[2] = 108; // 'l'
-      view[3] = 108; // 'l'
-
-      const mockCredential = new MockPublicKeyCredential(testBuffer, {
-        attestationObject: new ArrayBuffer(64),
-        clientDataJSON: new ArrayBuffer(64),
-        getPublicKey: () => new ArrayBuffer(64),
-        getTransports: () => ['usb'],
-      });
-
-      mockCredentials.create.mockResolvedValue(mockCredential);
-
-      service
-        .register(
-          service.buildRegistrationOptions({
-            username: 'test',
-            userId: new Uint8Array([9, 8, 7, 6]),
-            preset: 'passkey',
-            rp: { name: 'Test' },
-            challenge: new Uint8Array([5, 6, 7, 8]),
-          })
-        )
-        .subscribe({
-          next: (result) => {
-            expect(result.credentialId).toBe('SGVsbA'); // Base64url for 'Hell'
-            done();
-          },
-          error: done,
-        });
     });
   });
 });

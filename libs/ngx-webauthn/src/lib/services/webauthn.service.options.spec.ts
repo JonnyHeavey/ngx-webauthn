@@ -306,8 +306,7 @@ describe('WebAuthnService options input', () => {
       const response = await firstValueFrom(service.register(options));
 
       expect(fake.create.mock.calls[0][0]?.publicKey).toBe(options);
-      expect(response.success).toBe(true);
-      expect(response.credentialId).toBe('AQIDBA');
+      expect(response.id).toBe('AQIDBA');
     });
 
     it('authenticate(service.buildAuthenticationOptions(config)) runs the ceremony', async () => {

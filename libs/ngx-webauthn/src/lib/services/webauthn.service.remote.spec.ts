@@ -80,7 +80,7 @@ describe('WebAuthnService remote methods', () => {
         expect(req.request.body).toEqual({ username: 'alice' });
         req.flush(creationOptions);
 
-        expect((await result).success).toBe(true);
+        expect((await result).id).toBe('AQIDBA');
         const publicKey = fake.create.mock.calls[0][0]?.publicKey;
         expect(publicKey?.challenge).toEqual(
           new Uint8Array([0x63, 0x68, 0x61, 0x6c, 0x6c, 0x65, 0x6e, 0x67, 0x65])
@@ -95,7 +95,7 @@ describe('WebAuthnService remote methods', () => {
         expect(req.request.body).toEqual({});
         req.flush(creationOptions);
 
-        expect((await result).success).toBe(true);
+        expect((await result).id).toBe('AQIDBA');
       });
 
       it.each([

@@ -6,7 +6,7 @@
  * base WebAuthn API exists.
  */
 
-import { decodeBase64url } from './base64url';
+import { decodeBase64url, encodeBase64url } from './base64url';
 
 /**
  * Turns JSON creation options into native options for
@@ -128,5 +128,88 @@ function parseLargeBlobInputs(
   return {
     ...rest,
     ...(write !== undefined && { write: decodeBase64url(write) }),
+  };
+}
+
+/**
+ * Turns a credential from `navigator.credentials.create()` into the standard
+ * JSON response. Uses `PublicKeyCredential.toJSON()` where it exists and does
+ * not throw, and converts by hand otherwise.
+ *
+ * The DOM lib types `toJSON()` as `RegistrationResponseJSON |
+ * AuthenticationResponseJSON`, which does not narrow without a cast. A
+ * credential from `create()` always has the registration shape, so the cast
+ * stays in this function.
+ */
+export function toRegistrationJSON(
+  credential: PublicKeyCredential
+): RegistrationResponseJSON {
+  if (typeof credential.toJSON === 'function') {
+    try {
+      return credential.toJSON() as RegistrationResponseJSON;
+    } catch {
+      // A browser whose toJSON() fails gets the conversion below.
+    }
+  }
+
+  const response = credential.response as AuthenticatorAttestationResponse;
+  const publicKey = response.getPublicKey();
+  return {
+    id: credential.id,
+    rawId: encodeBase64url(credential.rawId),
+    type: credential.type,
+    ...(credential.authenticatorAttachment && {
+      authenticatorAttachment: credential.authenticatorAttachment,
+    }),
+    clientExtensionResults: encodeExtensionResults(
+      credential.getClientExtensionResults()
+    ),
+    response: {
+      clientDataJSON: encodeBase64url(response.clientDataJSON),
+      attestationObject: encodeBase64url(response.attestationObject),
+      authenticatorData: encodeBase64url(response.getAuthenticatorData()),
+      transports: response.getTransports(),
+      publicKeyAlgorithm: response.getPublicKeyAlgorithm(),
+      ...(publicKey && { publicKey: encodeBase64url(publicKey) }),
+    },
+  };
+}
+
+/** Encodes the binary outputs of the `prf` and `largeBlob` extensions. */
+function encodeExtensionResults(
+  results: AuthenticationExtensionsClientOutputs
+): AuthenticationExtensionsClientOutputsJSON {
+  const { prf, largeBlob, ...rest } = results;
+  return {
+    ...rest,
+    ...(prf && { prf: encodePRFOutputs(prf) }),
+    ...(largeBlob && { largeBlob: encodeLargeBlobOutputs(largeBlob) }),
+  };
+}
+
+function encodePRFOutputs(
+  outputs: AuthenticationExtensionsPRFOutputs
+): AuthenticationExtensionsPRFOutputsJSON {
+  const { results, ...rest } = outputs;
+  return {
+    ...rest,
+    ...(results && {
+      results: {
+        first: encodeBase64url(results.first),
+        ...(results.second !== undefined && {
+          second: encodeBase64url(results.second),
+        }),
+      },
+    }),
+  };
+}
+
+function encodeLargeBlobOutputs(
+  outputs: AuthenticationExtensionsLargeBlobOutputs
+): AuthenticationExtensionsLargeBlobOutputsJSON {
+  const { blob, ...rest } = outputs;
+  return {
+    ...rest,
+    ...(blob !== undefined && { blob: encodeBase64url(blob) }),
   };
 }
