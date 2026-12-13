@@ -99,10 +99,10 @@ export class CeremonyNotAllowedError extends WebAuthnError {
  *
  * @example
  * ```typescript
- * this.webAuthnService.authenticate(options).subscribe({
+ * this.webAuthnService.authenticate(options, { mediation: 'conditional' }).subscribe({
  *   error: (error) => {
  *     if (error instanceof CeremonyAbortedError) {
- *       // Another ceremony replaced this one; ignore it.
+ *       // A newer ceremony aborted the autofill request; ignore it.
  *     }
  *   },
  * });
