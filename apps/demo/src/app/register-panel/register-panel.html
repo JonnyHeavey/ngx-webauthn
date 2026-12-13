@@ -35,7 +35,7 @@
       <button
         mat-raised-button
         color="primary"
-        [disabled]="store.isRegistering() || !isRegistrationFormValid()"
+        [disabled]="store.ceremonyPending() || !isRegistrationFormValid()"
         (click)="register()"
       >
         @if (store.isRegistering()) {

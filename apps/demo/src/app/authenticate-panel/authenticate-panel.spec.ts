@@ -589,4 +589,58 @@ describe('AuthenticatePanel', () => {
       expect(requests[0].observed).toBe(false);
     });
   });
+
+  describe('while a ceremony started in another panel is pending', () => {
+    const authenticateButtons = (element: HTMLElement) =>
+      Array.from(element.querySelectorAll('button')).filter((b) =>
+        /Authenticate/.test(b.textContent ?? '')
+      );
+
+    it.each([
+      ['isRegistering'],
+      ['isDirectRegistering'],
+      ['isDirectAuthenticating'],
+    ] as const)(
+      'disables the credential card button and the any-credential button while %s is set, and enables them when that ends',
+      async (flag) => {
+        const { fixture, element, store } = await render();
+        expect(authenticateButtons(element)).toHaveLength(2);
+        expect(authenticateButtons(element).map((b) => b.disabled)).toEqual([
+          false,
+          false,
+        ]);
+
+        store[flag].set(true);
+        await settle(fixture);
+        expect(authenticateButtons(element).map((b) => b.disabled)).toEqual([
+          true,
+          true,
+        ]);
+
+        store[flag].set(false);
+        await settle(fixture);
+        expect(authenticateButtons(element).map((b) => b.disabled)).toEqual([
+          false,
+          false,
+        ]);
+      }
+    );
+
+    it('disables nothing for a pending passkey-autofill request', async () => {
+      const pending = new Subject<AuthenticationResponseJSON>();
+      service.authenticate.mockReturnValue(pending);
+      const { fixture, element } = await render(true);
+
+      element
+        .querySelector<HTMLInputElement>('input[name="autofillUsername"]')
+        ?.dispatchEvent(new FocusEvent('focus'));
+      await settle(fixture);
+
+      expect(service.authenticate).toHaveBeenCalledTimes(1);
+      expect(authenticateButtons(element).map((b) => b.disabled)).toEqual([
+        false,
+        false,
+      ]);
+    });
+  });
 });

@@ -142,4 +142,37 @@ describe('DirectOptions', () => {
     expect(store.verifiedRegistration()).toBeNull();
     expect(store.verifiedAuthentication()).toBeNull();
   });
+
+  describe('while a ceremony started in another panel is pending', () => {
+    const buttons = (fixture: ComponentFixture<unknown>) =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('button')
+      ).filter((b) => /Direct Options/.test(b.textContent ?? ''));
+
+    it.each([['isRegistering'], ['isAuthenticating']] as const)(
+      'disables both buttons while %s is set, and enables them when that ends',
+      async (flag) => {
+        const { fixture, store } = render();
+        store.storedCredentials.set([
+          {
+            id: 'cred-1',
+            name: 'alice',
+            displayName: 'Alice',
+            createdAt: new Date(),
+          },
+        ]);
+        await settle(fixture);
+        expect(buttons(fixture)).toHaveLength(2);
+        expect(buttons(fixture).map((b) => b.disabled)).toEqual([false, false]);
+
+        store[flag].set(true);
+        await settle(fixture);
+        expect(buttons(fixture).map((b) => b.disabled)).toEqual([true, true]);
+
+        store[flag].set(false);
+        await settle(fixture);
+        expect(buttons(fixture).map((b) => b.disabled)).toEqual([false, false]);
+      }
+    );
+  });
 });

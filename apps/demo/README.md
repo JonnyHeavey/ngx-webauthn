@@ -29,7 +29,7 @@ Open `http://localhost:4200`. The backend accepts that origin by default, and th
 - **Manage Credentials:** lists the credentials stored in the browser's `localStorage`, and removes one or all of them. This list is the demo's own record of what it registered; it is not read from the authenticator.
 - **Direct Options:** registers and signs in with options built from the form fields, in their JSON form with base64url ids. The relying party comes from the application config (`app.config.ts`), the user handle is random, and the stored credential ids are passed as they are. These calls always run in local simulation, whatever the mode. The credential is stored under the username and display name of this tab.
 
-The browser support card shows whether WebAuthn, a platform authenticator and passkey autofill are available. Switching mode clears the shown results. The result of the last ceremony is shown as JSON, titled "verified by the backend" only when the backend verified it.
+The browser support card shows whether WebAuthn, a platform authenticator and passkey autofill are available. While a ceremony runs, the register and sign-in buttons on every tab are disabled, because the library allows one ceremony at a time; the button that started it shows the pending state. A pending passkey autofill request disables nothing. Switching mode clears the shown results. The result of the last ceremony is shown as JSON, titled "verified by the backend" only when the backend verified it.
 
 ## Requirements
 

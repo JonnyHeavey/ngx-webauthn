@@ -76,6 +76,27 @@ describe('DemoStore', () => {
 
   const HEALTH_CHECK_INTERVAL_MS = 30000;
 
+  describe('ceremonyPending', () => {
+    it('is false when idle', () => {
+      expect(createStore().ceremonyPending()).toBe(false);
+    });
+
+    it.each([
+      'isRegistering',
+      'isAuthenticating',
+      'isDirectRegistering',
+      'isDirectAuthenticating',
+    ] as const)('is true while %s is set', (flag) => {
+      const store = createStore();
+
+      store[flag].set(true);
+      expect(store.ceremonyPending()).toBe(true);
+
+      store[flag].set(false);
+      expect(store.ceremonyPending()).toBe(false);
+    });
+  });
+
   describe('mode switch', () => {
     it('starts in local simulation', () => {
       const store = createStore();

@@ -103,7 +103,7 @@
           mat-raised-button
           color="primary"
           [disabled]="
-        store.isDirectRegistering() || !isDirectOptionsFormValid()
+        store.ceremonyPending() || !isDirectOptionsFormValid()
       "
           (click)="registerWithDirectOptions()"
         >
@@ -121,7 +121,7 @@
         <button
           mat-raised-button
           color="accent"
-          [disabled]="store.isDirectAuthenticating()"
+          [disabled]="store.ceremonyPending()"
           (click)="authenticateWithDirectOptions()"
         >
           @if (store.isDirectAuthenticating()) {

@@ -51,7 +51,7 @@
       <button
         mat-raised-button
         color="primary"
-        [disabled]="store.isAuthenticating()"
+        [disabled]="store.ceremonyPending()"
         (click)="authenticate()"
       >
         @if (store.isAuthenticating()) {

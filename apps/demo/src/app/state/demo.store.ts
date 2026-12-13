@@ -75,6 +75,19 @@ export class DemoStore {
   readonly isAuthenticating = signal(false);
   readonly isDirectRegistering = signal(false);
   readonly isDirectAuthenticating = signal(false);
+  /**
+   * True while any ceremony the visitor started runs, in any panel. The library
+   * allows one at a time, so every ceremony button is disabled meanwhile. The
+   * passkey-autofill request sets no flag: it is a background request, and a
+   * ceremony the visitor starts aborts it.
+   */
+  readonly ceremonyPending = computed(
+    () =>
+      this.isRegistering() ||
+      this.isAuthenticating() ||
+      this.isDirectRegistering() ||
+      this.isDirectAuthenticating()
+  );
 
   readonly lastRegistrationResult = signal<RegistrationResponseJSON | null>(
     null

@@ -143,4 +143,27 @@ describe('RegisterPanel', () => {
     expect(service.registerRemote).not.toHaveBeenCalled();
     expect(store.storedCredentials().map((c) => c.id)).toEqual(['cred-1']);
   });
+
+  describe('while a ceremony started in another panel is pending', () => {
+    it.each([
+      ['isAuthenticating'],
+      ['isDirectRegistering'],
+      ['isDirectAuthenticating'],
+    ] as const)(
+      'disables the register button while %s is set, and enables it when that ends',
+      async (flag) => {
+        const { fixture, element, store } = render();
+        const button = () => element.querySelector('button');
+        expect(button()?.disabled).toBe(false);
+
+        store[flag].set(true);
+        await settle(fixture);
+        expect(button()?.disabled).toBe(true);
+
+        store[flag].set(false);
+        await settle(fixture);
+        expect(button()?.disabled).toBe(false);
+      }
+    );
+  });
 });

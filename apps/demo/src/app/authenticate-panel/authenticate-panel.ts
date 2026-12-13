@@ -59,10 +59,7 @@ export class AuthenticatePanel {
     () =>
       this.autofillAvailable() &&
       (!this.store.isBackend() || this.store.backendConnected()) &&
-      !this.store.isAuthenticating() &&
-      !this.store.isRegistering() &&
-      !this.store.isDirectRegistering() &&
-      !this.store.isDirectAuthenticating()
+      !this.store.ceremonyPending()
   );
 
   /** Why the last autofill request failed, shown under the field. */
