@@ -117,6 +117,31 @@ describe('backend routes', () => {
       expect(res.body).toEqual({ verified: true, username: 'ada' });
     });
 
+    it('succeeds when the response carries no user handle', async () => {
+      await register('ada');
+
+      const res = await verifyAuthentication(
+        await signIn({ userHandle: null })
+      );
+
+      expect(res.body).toEqual({ verified: true, username: 'ada' });
+    });
+
+    it('succeeds with the handle of the registration that was verified, not an earlier options call', async () => {
+      await registrationOptions('ada');
+      const second = await registrationOptions('ada');
+      expect(
+        (await verifyRegistration(authenticator.create(second))).status
+      ).toBe(200);
+      const options = await authenticationOptions();
+
+      const response = authenticator.get(options);
+
+      expect(response.response.userHandle).toBe(second.user.id);
+      const res = await verifyAuthentication(response);
+      expect(res.body).toEqual({ verified: true, username: 'ada' });
+    });
+
     it('accepts a second sign-in with a higher counter', async () => {
       await register();
       await verifyAuthentication(await signIn());
@@ -343,6 +368,15 @@ describe('backend routes', () => {
 
       const retry = authenticator.get(options);
       expectRejected(await verifyAuthentication(retry), /challenge/);
+    });
+
+    it('user handle of another account', async () => {
+      const otherHandle = Buffer.from('another account').toString('base64url');
+
+      expectRejected(
+        await verifyAuthentication(await signIn({ userHandle: otherHandle })),
+        /User handle/
+      );
     });
 
     it('a body with no response', async () => {

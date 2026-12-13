@@ -126,6 +126,16 @@ export function createRoutes(deps: RouteDeps): Router {
       if (!found) {
         throw new HttpError(400, 'Unknown credential');
       }
+      const { userHandle } = response.response;
+      if (
+        userHandle !== undefined &&
+        !Buffer.from(userHandle, 'base64url').equals(found.user.userId)
+      ) {
+        throw new HttpError(
+          400,
+          'User handle does not match the account of the credential'
+        );
+      }
       const result = await verifyAuthentication(
         config,
         response,

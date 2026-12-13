@@ -28,6 +28,11 @@ export interface CeremonyOverrides {
 export interface SignOverrides extends CeremonyOverrides {
   /** The signature counter to report instead of the next count. */
   counter?: number;
+  /**
+   * The user handle to return instead of the credential's own. `null` leaves
+   * it out, as an authenticator does for a credential that is not discoverable.
+   */
+  userHandle?: string | null;
 }
 
 interface Credential {
@@ -144,11 +149,19 @@ export function createSoftwareAuthenticator(defaults: {
           clientDataJSON: clientDataJSON.toString('base64url'),
           authenticatorData: authData.toString('base64url'),
           signature: signature.toString('base64url'),
-          userHandle: credential.userHandle,
+          ...userHandleField(overrides.userHandle, credential.userHandle),
         },
       };
     },
   };
+}
+
+function userHandleField(
+  override: string | null | undefined,
+  own: string
+): { userHandle?: string } {
+  const handle = override === undefined ? own : override;
+  return handle === null ? {} : { userHandle: handle };
 }
 
 function sha256(data: Buffer): Buffer {
