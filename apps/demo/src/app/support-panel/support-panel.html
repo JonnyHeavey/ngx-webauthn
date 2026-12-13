@@ -33,6 +33,20 @@
             store.support().isPlatformAuthenticatorAvailable ? 'Available' :
             'Not Available' }}
           </mat-chip>
+          <mat-chip
+            [color]="
+              store.support().isConditionalMediationAvailable
+                ? 'primary'
+                : 'warn'
+            "
+          >
+            <mat-icon
+              >{{ store.support().isConditionalMediationAvailable ?
+              'check_circle' : 'error' }}</mat-icon
+            >
+            Passkey Autofill {{ store.support().isConditionalMediationAvailable
+            ? 'Available' : 'Not Available' }}
+          </mat-chip>
         </mat-chip-set>
       </div>
     </div>
