@@ -6,7 +6,7 @@ An Angular Material app that calls the `ngx-webauthn` library. It runs in two mo
 
 **Local simulation** is the default, and the only mode on a host other than localhost, such as GitHub Pages. The browser makes the challenge and calls the authenticator, and nothing checks the response. The demo shows no "verified" state in this mode. A real app must not do this: its server must make each challenge, accept it once and verify the response (WebAuthn Level 3, section 13.4.3).
 
-**Backend mode** is offered on localhost. The demo asks the demo backend (`apps/webauthn-backend`, at `http://localhost:3001`) for the options, runs the ceremony, and posts the response back. The demo shows success, and the username the backend names on sign-in, only after the backend verifies the signature, challenge, origin and relying party id. A rejection shows the backend's reason and no success message. The backend keeps its credentials in memory, so a restart clears them.
+**Backend mode** is offered on localhost. The demo asks the demo backend (`apps/webauthn-backend`, at `http://localhost:3001`) for the options, runs the ceremony, and posts the response back. The demo shows success, and the username the backend names on sign-in, only after the backend verifies the response: the challenge, origin and relying party id, and on sign-in the signature. A rejection shows the backend's reason and no success message. The backend keeps its credentials in memory, so a restart clears them.
 
 In backend mode the demo checks `GET /api/health` on entry and every 30 seconds, and stops when you leave the mode. Local simulation makes no health requests.
 
