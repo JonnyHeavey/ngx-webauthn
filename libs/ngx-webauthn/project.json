@@ -7,6 +7,31 @@
   "tags": [],
   "targets": {
     "build": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "dependsOn": ["^build"],
+      "inputs": [
+        "production",
+        "^production",
+        "{workspaceRoot}/README.md",
+        "{workspaceRoot}/LICENSE"
+      ],
+      "outputs": ["{workspaceRoot}/dist/{projectRoot}"],
+      "defaultConfiguration": "production",
+      "options": {
+        "parallel": false,
+        "commands": [
+          "nx run ngx-webauthn:package:{args.configuration}",
+          "cp README.md LICENSE dist/libs/ngx-webauthn/"
+        ],
+        "cwd": "{workspaceRoot}"
+      },
+      "configurations": {
+        "production": {},
+        "development": {}
+      }
+    },
+    "package": {
       "executor": "@nx/angular:package",
       "outputs": ["{workspaceRoot}/dist/{projectRoot}"],
       "defaultConfiguration": "production",
