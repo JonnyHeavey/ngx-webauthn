@@ -16,10 +16,8 @@ export {
 // Operation configuration
 export type {
   AuthenticateConfig,
-  AuthenticateInput,
   PresetName,
   RegisterConfig,
-  RegisterInput,
 } from './operation-config';
 
 // Remote configuration

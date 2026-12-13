@@ -22,13 +22,11 @@ import type {
   WebAuthnSupport,
 } from '../model';
 
-import { AuthenticateInput, RegisterInput } from '../model';
+import type { AuthenticateConfig, RegisterConfig } from '../model';
 import type {
   RemoteAuthenticationRequest,
   RemoteRegistrationRequest,
 } from '../model/remote-config';
-
-import { isAuthenticateConfig, isRegisterConfig } from '../utils/type-guards';
 
 import {
   buildAuthenticationOptions,
@@ -55,7 +53,6 @@ import { WEBAUTHN_CONFIG } from '../model/service-config';
 import { encodeBase64url } from '../ceremony/base64url';
 import {
   getSupportedTransports,
-  isJSONOptions,
   isPublicKeyCredential,
   isWebAuthnSupported,
 } from '../utils/webauthn.utils';
@@ -65,6 +62,16 @@ import {
   validateRemoteCreationOptions,
   validateRemoteRequestOptions,
 } from '../utils/remote.utils';
+
+/**
+ * Tells JSON options from native options. `challenge` is required in both
+ * forms and is a string only in the JSON form.
+ */
+function isJSONForm<T extends { challenge: Base64URLString }>(
+  options: T | { challenge: BufferSource }
+): options is T {
+  return typeof options.challenge === 'string';
+}
 
 /**
  * Enhanced Angular service for WebAuthn operations
@@ -140,13 +147,72 @@ export class WebAuthnService {
   }
 
   /**
-   * Registers a new WebAuthn credential for a user.
+   * Builds native creation options from a preset config.
    *
-   * Supports two input formats:
-   * 1. High-level RegisterConfig with preset support and automatic option building
-   * 2. Direct PublicKeyCredentialCreationOptions for full control
+   * Each field resolves as the config's own value, then the preset, then the
+   * service default from `provideWebAuthn`. Pass the result to `register`.
    *
-   * @param input Either a RegisterConfig object or raw WebAuthn creation options
+   * @param config Preset config; `userId` and `challenge` come from your server
+   * @returns Options for `navigator.credentials.create()`
+   * @throws {InvalidOptionsError} When the config is incomplete or malformed
+   *
+   * @example
+   * ```typescript
+   * const options = this.webAuthnService.buildRegistrationOptions({
+   *   preset: 'passkey',
+   *   username: 'user@example.com',
+   *   userId: serverOptions.userId,
+   *   challenge: serverOptions.challenge,
+   * });
+   * this.webAuthnService.register(options).subscribe(response => {
+   *   // Send the response to your server
+   * });
+   * ```
+   */
+  buildRegistrationOptions(
+    config: RegisterConfig
+  ): PublicKeyCredentialCreationOptions {
+    return buildRegistrationOptions(config, this.config);
+  }
+
+  /**
+   * Builds native request options from a preset config.
+   *
+   * Each field resolves as the config's own value, then the preset, then the
+   * service default from `provideWebAuthn`. `rpId` is the configured relying
+   * party id. Pass the result to `authenticate`.
+   *
+   * @param config Preset config; `challenge` comes from your server
+   * @returns Options for `navigator.credentials.get()`
+   * @throws {InvalidOptionsError} When the config is incomplete or malformed
+   *
+   * @example
+   * ```typescript
+   * const options = this.webAuthnService.buildAuthenticationOptions({
+   *   preset: 'passkey',
+   *   challenge: serverOptions.challenge,
+   * });
+   * this.webAuthnService.authenticate(options).subscribe(response => {
+   *   // Send the response to your server
+   * });
+   * ```
+   */
+  buildAuthenticationOptions(
+    config: AuthenticateConfig
+  ): PublicKeyCredentialRequestOptions {
+    return buildAuthenticationOptions(config, this.config);
+  }
+
+  /**
+   * Registers a new WebAuthn credential.
+   *
+   * Takes the browser's creation options, native or JSON. Options whose
+   * `challenge` is a string are JSON and go through the browser's parser;
+   * any other options go to `navigator.credentials.create()` as they are.
+   * The service adds no defaults to them. To start from a preset, build the
+   * options with `buildRegistrationOptions`.
+   *
+   * @param options Native or JSON creation options
    * @returns Observable containing the registration response with credential details
    *
    * @throws {UnsupportedOperationError} When WebAuthn is not supported
@@ -156,21 +222,12 @@ export class WebAuthnService {
    * @throws {TimeoutError} When the operation times out
    * @throws {SecurityError} When a security violation occurs
    *
-   * @example Using high-level config:
+   * @example
    * ```typescript
-   * const config: RegisterConfig = {
-   *   preset: 'passkey',
-   *   user: {
-   *     id: 'user123',
-   *     name: 'user@example.com',
-   *     displayName: 'John Doe'
-   *   },
-   *   challenge: 'random-challenge'
-   * };
-   *
-   * this.webAuthnService.register(config).subscribe({
+   * // JSON options from your server
+   * this.webAuthnService.register(serverOptions).subscribe({
    *   next: (response) => {
-   *     console.log('Registration successful:', response.credential.id);
+   *     console.log('Registration successful:', response.credentialId);
    *   },
    *   error: (error) => {
    *     if (error instanceof UserCancelledError) {
@@ -179,21 +236,12 @@ export class WebAuthnService {
    *   }
    * });
    * ```
-   *
-   * @example Using direct options:
-   * ```typescript
-   * const options: PublicKeyCredentialCreationOptions = {
-   *   rp: { name: "Example Corp" },
-   *   user: { id: new Uint8Array([1,2,3]), name: "user@example.com", displayName: "User" },
-   *   challenge: new Uint8Array([4,5,6]),
-   *   pubKeyCredParams: [{ type: "public-key", alg: -7 }]
-   * };
-   * this.webAuthnService.register(options).subscribe(response => {
-   *   // Handle response
-   * });
-   * ```
    */
-  register(input: RegisterInput): Observable<RegistrationResponse> {
+  register(
+    options:
+      | PublicKeyCredentialCreationOptions
+      | PublicKeyCredentialCreationOptionsJSON
+  ): Observable<RegistrationResponse> {
     if (!this.isSupported()) {
       return throwError(
         () =>
@@ -204,19 +252,7 @@ export class WebAuthnService {
     }
 
     try {
-      let creationOptions:
-        | PublicKeyCredentialCreationOptions
-        | PublicKeyCredentialCreationOptionsJSON;
-
-      if (isRegisterConfig(input)) {
-        // High-level config path: validate, resolve preset, build options
-        creationOptions = buildRegistrationOptions(input, this.config);
-      } else {
-        // Direct options path: use provided options
-        creationOptions = input;
-      }
-
-      const parsedOptions = this.parseRegistrationOptions(creationOptions);
+      const parsedOptions = this.parseRegistrationOptions(options);
 
       return from(
         navigator.credentials.create({ publicKey: parsedOptions })
@@ -236,13 +272,15 @@ export class WebAuthnService {
   }
 
   /**
-   * Authenticates a user using an existing WebAuthn credential.
+   * Authenticates a user with an existing WebAuthn credential.
    *
-   * Supports two input formats:
-   * 1. High-level AuthenticateConfig with preset support and automatic option building
-   * 2. Direct PublicKeyCredentialRequestOptions for full control
+   * Takes the browser's request options, native or JSON. Options whose
+   * `challenge` is a string are JSON and go through the browser's parser;
+   * any other options go to `navigator.credentials.get()` as they are.
+   * The service adds no defaults to them. To start from a preset, build the
+   * options with `buildAuthenticationOptions`.
    *
-   * @param input Either an AuthenticateConfig object or raw WebAuthn request options
+   * @param options Native or JSON request options
    * @returns Observable containing the authentication response with assertion details
    *
    * @throws {UnsupportedOperationError} When WebAuthn is not supported
@@ -252,17 +290,12 @@ export class WebAuthnService {
    * @throws {TimeoutError} When the operation times out
    * @throws {SecurityError} When a security violation occurs
    *
-   * @example Using high-level config:
+   * @example
    * ```typescript
-   * const config: AuthenticateConfig = {
-   *   preset: 'passkey',
-   *   challenge: 'auth-challenge',
-   *   allowCredentials: ['credential-id-1', 'credential-id-2']
-   * };
-   *
-   * this.webAuthnService.authenticate(config).subscribe({
+   * // JSON options from your server
+   * this.webAuthnService.authenticate(serverOptions).subscribe({
    *   next: (response) => {
-   *     console.log('Authentication successful:', response.credential.id);
+   *     console.log('Authentication successful:', response.credentialId);
    *   },
    *   error: (error) => {
    *     if (error instanceof UserCancelledError) {
@@ -271,19 +304,12 @@ export class WebAuthnService {
    *   }
    * });
    * ```
-   *
-   * @example Using direct options:
-   * ```typescript
-   * const options: PublicKeyCredentialRequestOptions = {
-   *   challenge: new Uint8Array([1,2,3]),
-   *   allowCredentials: [{ type: 'public-key', id: new Uint8Array([4,5,6]) }]
-   * };
-   * this.webAuthnService.authenticate(options).subscribe(response => {
-   *   // Handle response
-   * });
-   * ```
    */
-  authenticate(input: AuthenticateInput): Observable<AuthenticationResponse> {
+  authenticate(
+    options:
+      | PublicKeyCredentialRequestOptions
+      | PublicKeyCredentialRequestOptionsJSON
+  ): Observable<AuthenticationResponse> {
     if (!this.isSupported()) {
       return throwError(
         () =>
@@ -294,17 +320,7 @@ export class WebAuthnService {
     }
 
     try {
-      let requestOptions:
-        | PublicKeyCredentialRequestOptions
-        | PublicKeyCredentialRequestOptionsJSON;
-
-      if (isAuthenticateConfig(input)) {
-        requestOptions = buildAuthenticationOptions(input, this.config);
-      } else {
-        requestOptions = input;
-      }
-
-      const parsedOptions = this.parseAuthenticationOptions(requestOptions);
+      const parsedOptions = this.parseAuthenticationOptions(options);
 
       return from(navigator.credentials.get({ publicKey: parsedOptions })).pipe(
         map((credential) => this.processAuthenticationResult(credential)),
@@ -494,11 +510,12 @@ export class WebAuthnService {
   }
 
   /**
-   * Parses and normalizes registration options from either native or JSON format.
-   * Converts base64url-encoded strings to Uint8Array where necessary.
+   * Turns creation options into native options for the browser API.
+   * JSON options go through the browser's parser; native options are
+   * returned as they are.
    *
-   * @param options Registration options in either native or JSON format
-   * @returns Normalized PublicKeyCredentialCreationOptions for browser API
+   * @param options Creation options in either native or JSON format
+   * @returns Native PublicKeyCredentialCreationOptions for the browser API
    * @private
    */
   private parseRegistrationOptions(
@@ -506,21 +523,18 @@ export class WebAuthnService {
       | PublicKeyCredentialCreationOptions
       | PublicKeyCredentialCreationOptionsJSON
   ): PublicKeyCredentialCreationOptions {
-    if (isJSONOptions(options)) {
-      return PublicKeyCredential.parseCreationOptionsFromJSON(
-        options as PublicKeyCredentialCreationOptionsJSON
-      );
-    } else {
-      return options as PublicKeyCredentialCreationOptions;
-    }
+    return isJSONForm<PublicKeyCredentialCreationOptionsJSON>(options)
+      ? PublicKeyCredential.parseCreationOptionsFromJSON(options)
+      : options;
   }
 
   /**
-   * Parses and normalizes authentication options from either native or JSON format.
-   * Converts base64url-encoded strings to Uint8Array where necessary.
+   * Turns request options into native options for the browser API.
+   * JSON options go through the browser's parser; native options are
+   * returned as they are.
    *
-   * @param options Authentication options in either native or JSON format
-   * @returns Normalized PublicKeyCredentialRequestOptions for browser API
+   * @param options Request options in either native or JSON format
+   * @returns Native PublicKeyCredentialRequestOptions for the browser API
    * @private
    */
   private parseAuthenticationOptions(
@@ -528,13 +542,9 @@ export class WebAuthnService {
       | PublicKeyCredentialRequestOptions
       | PublicKeyCredentialRequestOptionsJSON
   ): PublicKeyCredentialRequestOptions {
-    if (isJSONOptions(options)) {
-      return PublicKeyCredential.parseRequestOptionsFromJSON(
-        options as PublicKeyCredentialRequestOptionsJSON
-      );
-    } else {
-      return options as PublicKeyCredentialRequestOptions;
-    }
+    return isJSONForm<PublicKeyCredentialRequestOptionsJSON>(options)
+      ? PublicKeyCredential.parseRequestOptionsFromJSON(options)
+      : options;
   }
 
   /**

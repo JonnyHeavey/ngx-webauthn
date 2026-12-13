@@ -1968,7 +1968,16 @@ export class WebAuthnDemoComponent {
       // via provideWebAuthn() in app.config.ts for better security
     };
 
-    this.webAuthnService.register(config).subscribe({
+    let options: PublicKeyCredentialCreationOptions;
+    try {
+      options = this.webAuthnService.buildRegistrationOptions(config);
+    } catch (error) {
+      this.handleError('Registration failed', error);
+      this.isRegistering.set(false);
+      return;
+    }
+
+    this.webAuthnService.register(options).subscribe({
       next: (result) => {
         this.lastRegistrationResult.set(result);
         this.saveCredential(result);
@@ -2040,7 +2049,16 @@ export class WebAuthnDemoComponent {
       challenge: this.generateMockChallenge('MOCK_SERVER_AUTHENTICATION'),
     };
 
-    this.webAuthnService.authenticate(config).subscribe({
+    let options: PublicKeyCredentialRequestOptions;
+    try {
+      options = this.webAuthnService.buildAuthenticationOptions(config);
+    } catch (error) {
+      this.handleError('Authentication failed', error);
+      this.isAuthenticating.set(false);
+      return;
+    }
+
+    this.webAuthnService.authenticate(options).subscribe({
       next: (result) => {
         this.lastAuthenticationResult.set(result);
         this.snackBar.open('Authentication successful!', 'Close', {

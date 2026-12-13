@@ -121,21 +121,3 @@ export interface AuthenticateConfig
   // from the Partial<Pick<...>> This eliminates duplication while maintaining
   // full type safety and compatibility with standard WebAuthn types
 }
-
-/**
- * Union type for all possible register inputs
- * Supports both high-level config and direct WebAuthn options
- */
-export type RegisterInput =
-  | RegisterConfig
-  | PublicKeyCredentialCreationOptions
-  | PublicKeyCredentialCreationOptionsJSON;
-
-/**
- * Union type for all possible authenticate inputs
- * Supports both high-level config and direct WebAuthn options
- */
-export type AuthenticateInput =
-  | AuthenticateConfig
-  | PublicKeyCredentialRequestOptions
-  | PublicKeyCredentialRequestOptionsJSON;

@@ -68,26 +68,6 @@ export function getSupportedTransports(): AuthenticatorTransport[] {
 }
 
 /**
- * Enhanced type guard to detect JSON-formatted WebAuthn options
- * More robust than simple challenge type checking
- */
-export function isJSONOptions(options: any): boolean {
-  if (!options || typeof options !== 'object') {
-    return false;
-  }
-
-  // Check multiple indicators that this is JSON format (base64url strings)
-  return (
-    typeof options.challenge === 'string' ||
-    (options.user && typeof options.user.id === 'string') ||
-    (options.allowCredentials?.length > 0 &&
-      typeof options.allowCredentials[0]?.id === 'string') ||
-    (options.excludeCredentials?.length > 0 &&
-      typeof options.excludeCredentials[0]?.id === 'string')
-  );
-}
-
-/**
  * Type guard to check if input is a PublicKeyCredential
  */
 export function isPublicKeyCredential(

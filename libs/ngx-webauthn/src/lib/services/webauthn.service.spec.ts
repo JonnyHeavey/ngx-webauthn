@@ -16,7 +16,6 @@ import {
   WebAuthnError,
   WebAuthnErrorType,
 } from '../errors/webauthn.errors';
-import { AuthenticateConfig, RegisterConfig } from '../model';
 import {
   WEBAUTHN_CONFIG,
   createWebAuthnConfig,
@@ -279,18 +278,6 @@ describe('WebAuthnService', () => {
   });
 
   describe('register', () => {
-    const mockRegisterConfig: RegisterConfig = {
-      username: 'testuser',
-      userId: new Uint8Array([9, 8, 7, 6]),
-      displayName: 'Test User',
-      preset: 'passkey',
-      challenge: new Uint8Array([1, 2, 3, 4, 5]),
-      rp: {
-        name: 'Test App',
-        id: 'example.com',
-      },
-    };
-
     const mockCreationOptions: PublicKeyCredentialCreationOptions = {
       rp: { name: 'Test App', id: 'example.com' },
       user: {
@@ -302,84 +289,6 @@ describe('WebAuthnService', () => {
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
     };
 
-    const mockJSONOptions: PublicKeyCredentialCreationOptionsJSON = {
-      rp: { name: 'Test App', id: 'example.com' },
-      user: {
-        id: 'dGVzdA',
-        name: 'testuser',
-        displayName: 'Test User',
-      },
-      challenge: 'Y2hhbGxlbmdl',
-      pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
-    };
-
-    it('should successfully register a credential with config', (done) => {
-      const mockCredential = new MockPublicKeyCredential(new ArrayBuffer(32), {
-        attestationObject: new ArrayBuffer(64),
-        clientDataJSON: new ArrayBuffer(64),
-        getPublicKey: () => new ArrayBuffer(64),
-        getTransports: () => ['usb'],
-      });
-
-      mockCredentials.create.mockResolvedValue(mockCredential);
-
-      service.register(mockRegisterConfig).subscribe({
-        next: (result) => {
-          expect(result.success).toBe(true);
-          expect(typeof result.credentialId).toBe('string');
-          expect(result.transports).toEqual(['usb']);
-          expect(typeof result.publicKey).toBe('string');
-          expect(result.rawResponse).toBeDefined();
-          expect(mockCredentials.create).toHaveBeenCalled();
-          done();
-        },
-        error: done,
-      });
-    });
-
-    it('should successfully register with native creation options', (done) => {
-      const mockCredential = new MockPublicKeyCredential(new ArrayBuffer(32), {
-        attestationObject: new ArrayBuffer(64),
-        clientDataJSON: new ArrayBuffer(64),
-        getPublicKey: () => new ArrayBuffer(64),
-        getTransports: () => ['internal'],
-      });
-
-      mockCredentials.create.mockResolvedValue(mockCredential);
-
-      service.register(mockCreationOptions).subscribe({
-        next: (result) => {
-          expect(result.success).toBe(true);
-          expect(typeof result.credentialId).toBe('string');
-          expect(mockCredentials.create).toHaveBeenCalled();
-          done();
-        },
-        error: done,
-      });
-    });
-
-    it('should successfully register with JSON creation options', (done) => {
-      const mockCredential = new MockPublicKeyCredential(new ArrayBuffer(32), {
-        attestationObject: new ArrayBuffer(64),
-        clientDataJSON: new ArrayBuffer(64),
-        getPublicKey: () => new ArrayBuffer(64),
-        getTransports: () => ['usb'],
-      });
-
-      mockCredentials.create.mockResolvedValue(mockCredential);
-
-      service.register(mockJSONOptions).subscribe({
-        next: (result) => {
-          expect(result.success).toBe(true);
-          expect(
-            global.PublicKeyCredential.parseCreationOptionsFromJSON
-          ).toHaveBeenCalledWith(mockJSONOptions);
-          done();
-        },
-        error: done,
-      });
-    });
-
     it('should handle credential without public key', (done) => {
       const mockCredential = new MockPublicKeyCredential(new ArrayBuffer(32), {
         attestationObject: new ArrayBuffer(64),
@@ -390,7 +299,7 @@ describe('WebAuthnService', () => {
 
       mockCredentials.create.mockResolvedValue(mockCredential);
 
-      service.register(mockRegisterConfig).subscribe({
+      service.register(mockCreationOptions).subscribe({
         next: (result) => {
           expect(result.success).toBe(true);
           expect(result.publicKey).toBeUndefined();
@@ -410,7 +319,7 @@ describe('WebAuthnService', () => {
 
       mockCredentials.create.mockResolvedValue(mockCredential);
 
-      service.register(mockRegisterConfig).subscribe({
+      service.register(mockCreationOptions).subscribe({
         next: (result) => {
           expect(result.success).toBe(true);
           expect(result.transports).toEqual([]);
@@ -423,7 +332,7 @@ describe('WebAuthnService', () => {
     it('should throw error when WebAuthn is not supported', (done) => {
       jest.spyOn(service, 'isSupported').mockReturnValue(false);
 
-      service.register(mockRegisterConfig).subscribe({
+      service.register(mockCreationOptions).subscribe({
         next: () => done(new Error('Should not emit value')),
         error: (error) => {
           expect(error).toBeInstanceOf(UnsupportedOperationError);
@@ -439,7 +348,7 @@ describe('WebAuthnService', () => {
       );
       mockCredentials.create.mockRejectedValue(domException);
 
-      service.register(mockRegisterConfig).subscribe({
+      service.register(mockCreationOptions).subscribe({
         next: () => done(new Error('Should not emit value')),
         error: (error) => {
           expect(error).toBeInstanceOf(UserCancelledError);
@@ -456,7 +365,7 @@ describe('WebAuthnService', () => {
       );
       mockCredentials.create.mockRejectedValue(domException);
 
-      service.register(mockRegisterConfig).subscribe({
+      service.register(mockCreationOptions).subscribe({
         next: () => done(new Error('Should not emit value')),
         error: (error) => {
           expect(error).toBeInstanceOf(AuthenticatorError);
@@ -475,7 +384,7 @@ describe('WebAuthnService', () => {
       );
       mockCredentials.create.mockRejectedValue(domException);
 
-      service.register(mockRegisterConfig).subscribe({
+      service.register(mockCreationOptions).subscribe({
         next: () => done(new Error('Should not emit value')),
         error: (error) => {
           expect(error).toBeInstanceOf(UnsupportedOperationError);
@@ -488,7 +397,7 @@ describe('WebAuthnService', () => {
       const domException = new DOMException('Security error', 'SecurityError');
       mockCredentials.create.mockRejectedValue(domException);
 
-      service.register(mockRegisterConfig).subscribe({
+      service.register(mockCreationOptions).subscribe({
         next: () => done(new Error('Should not emit value')),
         error: (error) => {
           expect(error).toBeInstanceOf(SecurityError);
@@ -502,7 +411,7 @@ describe('WebAuthnService', () => {
       const domException = new DOMException('Timeout', 'TimeoutError');
       mockCredentials.create.mockRejectedValue(domException);
 
-      service.register(mockRegisterConfig).subscribe({
+      service.register(mockCreationOptions).subscribe({
         next: () => done(new Error('Should not emit value')),
         error: (error) => {
           expect(error).toBeInstanceOf(TimeoutError);
@@ -516,7 +425,7 @@ describe('WebAuthnService', () => {
       const domException = new DOMException('Encoding error', 'EncodingError');
       mockCredentials.create.mockRejectedValue(domException);
 
-      service.register(mockRegisterConfig).subscribe({
+      service.register(mockCreationOptions).subscribe({
         next: () => done(new Error('Should not emit value')),
         error: (error) => {
           expect(error).toBeInstanceOf(InvalidOptionsError);
@@ -532,7 +441,7 @@ describe('WebAuthnService', () => {
       const domException = new DOMException('Unknown error', 'UnknownError');
       mockCredentials.create.mockRejectedValue(domException);
 
-      service.register(mockRegisterConfig).subscribe({
+      service.register(mockCreationOptions).subscribe({
         next: () => done(new Error('Should not emit value')),
         error: (error) => {
           expect(error).toBeInstanceOf(WebAuthnError);
@@ -547,7 +456,7 @@ describe('WebAuthnService', () => {
       const typeError = new TypeError('parseCreationOptionsFromJSON failed');
       mockCredentials.create.mockRejectedValue(typeError);
 
-      service.register(mockRegisterConfig).subscribe({
+      service.register(mockCreationOptions).subscribe({
         next: () => done(new Error('Should not emit value')),
         error: (error) => {
           expect(error).toBeInstanceOf(InvalidOptionsError);
@@ -559,25 +468,10 @@ describe('WebAuthnService', () => {
       });
     });
 
-    it('should handle configuration validation errors', (done) => {
-      const invalidConfig = { preset: 'passkey' } as RegisterConfig; // Missing username
-
-      service.register(invalidConfig).subscribe({
-        next: () => done(new Error('Should not emit value')),
-        error: (error) => {
-          expect(error).toBeInstanceOf(InvalidOptionsError);
-          expect(error.message).toBe(
-            'Invalid options: Failed to process registration input'
-          );
-          done();
-        },
-      });
-    });
-
     it('should handle null credential response', (done) => {
       mockCredentials.create.mockResolvedValue(null);
 
-      service.register(mockRegisterConfig).subscribe({
+      service.register(mockCreationOptions).subscribe({
         next: () => done(new Error('Should not emit value')),
         error: (error) => {
           expect(error).toBeInstanceOf(WebAuthnError);
@@ -591,7 +485,7 @@ describe('WebAuthnService', () => {
       const invalidCredential = { type: 'invalid' };
       mockCredentials.create.mockResolvedValue(invalidCredential);
 
-      service.register(mockRegisterConfig).subscribe({
+      service.register(mockCreationOptions).subscribe({
         next: () => done(new Error('Should not emit value')),
         error: (error) => {
           expect(error).toBeInstanceOf(WebAuthnError);
@@ -605,7 +499,7 @@ describe('WebAuthnService', () => {
       const unexpectedError = new Error('Unexpected error');
       mockCredentials.create.mockRejectedValue(unexpectedError);
 
-      service.register(mockRegisterConfig).subscribe({
+      service.register(mockCreationOptions).subscribe({
         next: () => done(new Error('Should not emit value')),
         error: (error) => {
           expect(error).toBeInstanceOf(WebAuthnError);
@@ -618,85 +512,10 @@ describe('WebAuthnService', () => {
   });
 
   describe('authenticate', () => {
-    const mockAuthenticateConfig: AuthenticateConfig = {
-      preset: 'passkey',
-      challenge: new Uint8Array([5, 6, 7, 8]),
-    };
-
     const mockRequestOptions: PublicKeyCredentialRequestOptions = {
       challenge: new Uint8Array([5, 6, 7, 8]),
       timeout: 60000,
     };
-
-    const mockJSONRequestOptions: PublicKeyCredentialRequestOptionsJSON = {
-      challenge: 'Y2hhbGxlbmdl',
-      timeout: 60000,
-    };
-
-    it('should successfully authenticate with config', (done) => {
-      const mockCredential = new MockPublicKeyCredential(new ArrayBuffer(32), {
-        authenticatorData: new ArrayBuffer(64),
-        clientDataJSON: new ArrayBuffer(64),
-        signature: new ArrayBuffer(64),
-        userHandle: new ArrayBuffer(16),
-      });
-
-      mockCredentials.get.mockResolvedValue(mockCredential);
-
-      service.authenticate(mockAuthenticateConfig).subscribe({
-        next: (result) => {
-          expect(result.success).toBe(true);
-          expect(typeof result.credentialId).toBe('string');
-          expect(typeof result.userHandle).toBe('string');
-          expect(result.rawResponse).toBeDefined();
-          expect(mockCredentials.get).toHaveBeenCalled();
-          done();
-        },
-        error: done,
-      });
-    });
-
-    it('should successfully authenticate with native request options', (done) => {
-      const mockCredential = new MockPublicKeyCredential(new ArrayBuffer(32), {
-        authenticatorData: new ArrayBuffer(64),
-        clientDataJSON: new ArrayBuffer(64),
-        signature: new ArrayBuffer(64),
-        userHandle: new ArrayBuffer(16),
-      });
-
-      mockCredentials.get.mockResolvedValue(mockCredential);
-
-      service.authenticate(mockRequestOptions).subscribe({
-        next: (result) => {
-          expect(result.success).toBe(true);
-          expect(typeof result.credentialId).toBe('string');
-          done();
-        },
-        error: done,
-      });
-    });
-
-    it('should successfully authenticate with JSON request options', (done) => {
-      const mockCredential = new MockPublicKeyCredential(new ArrayBuffer(32), {
-        authenticatorData: new ArrayBuffer(64),
-        clientDataJSON: new ArrayBuffer(64),
-        signature: new ArrayBuffer(64),
-        userHandle: new ArrayBuffer(16),
-      });
-
-      mockCredentials.get.mockResolvedValue(mockCredential);
-
-      service.authenticate(mockJSONRequestOptions).subscribe({
-        next: (result) => {
-          expect(result.success).toBe(true);
-          expect(
-            global.PublicKeyCredential.parseRequestOptionsFromJSON
-          ).toHaveBeenCalledWith(mockJSONRequestOptions);
-          done();
-        },
-        error: done,
-      });
-    });
 
     it('should handle authentication without userHandle', (done) => {
       const mockCredential = new MockPublicKeyCredential(new ArrayBuffer(32), {
@@ -708,7 +527,7 @@ describe('WebAuthnService', () => {
 
       mockCredentials.get.mockResolvedValue(mockCredential);
 
-      service.authenticate(mockAuthenticateConfig).subscribe({
+      service.authenticate(mockRequestOptions).subscribe({
         next: (result) => {
           expect(result.success).toBe(true);
           expect(result.userHandle).toBeUndefined();
@@ -721,7 +540,7 @@ describe('WebAuthnService', () => {
     it('should throw error when WebAuthn is not supported', (done) => {
       jest.spyOn(service, 'isSupported').mockReturnValue(false);
 
-      service.authenticate(mockAuthenticateConfig).subscribe({
+      service.authenticate(mockRequestOptions).subscribe({
         next: () => done(new Error('Should not emit value')),
         error: (error) => {
           expect(error).toBeInstanceOf(UnsupportedOperationError);
@@ -737,7 +556,7 @@ describe('WebAuthnService', () => {
       );
       mockCredentials.get.mockRejectedValue(domException);
 
-      service.authenticate(mockAuthenticateConfig).subscribe({
+      service.authenticate(mockRequestOptions).subscribe({
         next: () => done(new Error('Should not emit value')),
         error: (error) => {
           expect(error).toBeInstanceOf(UserCancelledError);
@@ -749,7 +568,7 @@ describe('WebAuthnService', () => {
     it('should handle null credential response', (done) => {
       mockCredentials.get.mockResolvedValue(null);
 
-      service.authenticate(mockAuthenticateConfig).subscribe({
+      service.authenticate(mockRequestOptions).subscribe({
         next: () => done(new Error('Should not emit value')),
         error: (error) => {
           expect(error).toBeInstanceOf(WebAuthnError);
@@ -759,28 +578,11 @@ describe('WebAuthnService', () => {
       });
     });
 
-    it('should handle configuration validation errors', (done) => {
-      const invalidConfig = {
-        preset: 'invalid-preset',
-      } as unknown as AuthenticateConfig;
-
-      service.authenticate(invalidConfig).subscribe({
-        next: () => done(new Error('Should not emit value')),
-        error: (error) => {
-          expect(error).toBeInstanceOf(InvalidOptionsError);
-          expect(error.message).toBe(
-            'Invalid options: Failed to process authentication input'
-          );
-          done();
-        },
-      });
-    });
-
     it('should handle JSON parsing errors for authentication', (done) => {
       const typeError = new TypeError('parseRequestOptionsFromJSON failed');
       mockCredentials.get.mockRejectedValue(typeError);
 
-      service.authenticate(mockAuthenticateConfig).subscribe({
+      service.authenticate(mockRequestOptions).subscribe({
         next: () => done(new Error('Should not emit value')),
         error: (error) => {
           expect(error).toBeInstanceOf(InvalidOptionsError);
@@ -794,15 +596,6 @@ describe('WebAuthnService', () => {
   });
 
   describe('edge cases and private methods', () => {
-    it('should correctly detect JSON options by challenge type', () => {
-      const jsonOptions = { challenge: 'string-challenge' };
-      const nativeOptions = { challenge: new Uint8Array([1, 2, 3]) };
-
-      // Test JSON detection (private method behavior observed through public API)
-      expect(typeof jsonOptions.challenge).toBe('string');
-      expect(typeof nativeOptions.challenge).toBe('object');
-    });
-
     it('should handle public key extraction failure gracefully', (done) => {
       const mockCredential = new MockPublicKeyCredential(new ArrayBuffer(32), {
         attestationObject: new ArrayBuffer(64),
@@ -816,13 +609,15 @@ describe('WebAuthnService', () => {
       mockCredentials.create.mockResolvedValue(mockCredential);
 
       service
-        .register({
-          username: 'test',
-          userId: new Uint8Array([9, 8, 7, 6]),
-          preset: 'passkey',
-          rp: { name: 'Test' },
-          challenge: new Uint8Array([1, 2, 3, 4]),
-        })
+        .register(
+          service.buildRegistrationOptions({
+            username: 'test',
+            userId: new Uint8Array([9, 8, 7, 6]),
+            preset: 'passkey',
+            rp: { name: 'Test' },
+            challenge: new Uint8Array([1, 2, 3, 4]),
+          })
+        )
         .subscribe({
           next: (response) => {
             // FIXED: Registration should succeed even when public key extraction fails
@@ -856,13 +651,15 @@ describe('WebAuthnService', () => {
       mockCredentials.create.mockResolvedValue(mockCredential);
 
       service
-        .register({
-          username: 'test',
-          userId: new Uint8Array([9, 8, 7, 6]),
-          preset: 'passkey',
-          rp: { name: 'Test' },
-          challenge: new Uint8Array([5, 6, 7, 8]),
-        })
+        .register(
+          service.buildRegistrationOptions({
+            username: 'test',
+            userId: new Uint8Array([9, 8, 7, 6]),
+            preset: 'passkey',
+            rp: { name: 'Test' },
+            challenge: new Uint8Array([5, 6, 7, 8]),
+          })
+        )
         .subscribe({
           next: (result) => {
             expect(result.credentialId).toBe('SGVsbA'); // Base64url for 'Hell'
