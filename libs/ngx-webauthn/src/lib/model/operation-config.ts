@@ -1,9 +1,9 @@
 /**
  * Operation-level configuration interfaces for WebAuthn operations
  *
- * These interfaces provide a convenient, preset-driven API while still allowing
- * full customization through override properties. They derive from standard WebAuthn
- * types where possible to reduce duplication and ensure compatibility.
+ * The input of `buildRegistrationOptions` and `buildAuthenticationOptions`. A
+ * config can name a preset and override any of its fields. The inherited fields
+ * keep the types of the standard WebAuthn options.
  */
 
 import type { PresetName } from '../presets/webauthn.presets';
@@ -14,8 +14,8 @@ export type { PresetName } from '../presets/webauthn.presets';
 /**
  * Configuration for WebAuthn credential registration
  *
- * This interface extends standard WebAuthn types with preset support and enhanced UX.
- * It derives from PublicKeyCredentialCreationOptions where possible to avoid duplication.
+ * Preset config for `buildRegistrationOptions`. Fields left out take the
+ * preset's value, then the service default.
  */
 export interface RegisterConfig
   extends Partial<
@@ -47,9 +47,8 @@ export interface RegisterConfig
   displayName?: string;
 
   /**
-   * Relying Party configuration (optional override)
-   * If not provided, will need to be set by the application or service
-   * Uses standard PublicKeyCredentialRpEntity structure
+   * Relying party for this call (optional). When absent, the builder uses
+   * `relyingParty` from `provideWebAuthn`.
    */
   rp?: PublicKeyCredentialRpEntity;
 
@@ -62,8 +61,7 @@ export interface RegisterConfig
 
   /**
    * Credentials to exclude from registration (optional override)
-   * Can be an array of credential IDs (base64url strings) or full descriptors
-   * Enhanced to accept simple string arrays for better DX
+   * Credential ids as base64url strings, or full descriptors
    */
   excludeCredentials?: PublicKeyCredentialDescriptor[] | Base64URLString[];
 
@@ -76,16 +74,15 @@ export interface RegisterConfig
    */
   userId: Base64URLString | BufferSource;
 
-  // All other properties (timeout, attestation, authenticatorSelection,
-  // pubKeyCredParams, extensions) are inherited from the Partial<Pick<...>>
-  // This eliminates duplication while maintaining full type safety
+  // The other properties (timeout, attestation, authenticatorSelection,
+  // pubKeyCredParams, extensions) come from the Partial<Pick<...>> above
 }
 
 /**
  * Configuration for WebAuthn authentication
  *
- * This interface extends standard WebAuthn types with preset support and enhanced UX.
- * It derives from PublicKeyCredentialRequestOptions where possible to avoid duplication.
+ * Preset config for `buildAuthenticationOptions`. Fields left out take the
+ * preset's value, then the service default.
  */
 export interface AuthenticateConfig
   extends Partial<
@@ -109,15 +106,13 @@ export interface AuthenticateConfig
 
   /**
    * Specific credentials to allow for authentication (optional override)
-   * Can be an array of credential IDs (base64url strings) or full descriptors
+   * Credential ids as base64url strings, or full descriptors
    * If not provided, allows any credential (discoverable credential flow)
-   * Enhanced to accept simple string arrays for better DX
    */
   allowCredentials?: PublicKeyCredentialDescriptor[] | Base64URLString[];
 
-  // All other properties (timeout, userVerification, extensions) are inherited
-  // from the Partial<Pick<...>> This eliminates duplication while maintaining
-  // full type safety and compatibility with standard WebAuthn types
+  // The other properties (timeout, userVerification, extensions) come from the
+  // Partial<Pick<...>> above
 }
 
 /**
