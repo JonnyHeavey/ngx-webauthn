@@ -20,12 +20,10 @@ import {
 import { catchError, map, switchMap, timeout } from 'rxjs/operators';
 
 import type {
-  AuthenticationResponse,
-  WebAuthnAuthenticationResult,
+  AuthenticateConfig,
+  RegisterConfig,
   WebAuthnSupport,
 } from '../model';
-
-import type { AuthenticateConfig, RegisterConfig } from '../model';
 import {
   buildAuthenticationOptions,
   buildRegistrationOptions,
@@ -47,18 +45,23 @@ import {
 
 import { WEBAUTHN_CONFIG } from '../model/service-config';
 
-// Import consolidated utility functions
-import { encodeBase64url } from '../ceremony/base64url';
 import {
   parseCreationOptions,
   parseRequestOptions,
+  toAuthenticationJSON,
   toRegistrationJSON,
 } from '../ceremony/credential-json';
 import {
   getSupportedTransports,
-  isPublicKeyCredential,
   isWebAuthnSupported,
-} from '../utils/webauthn.utils';
+} from '../support/support';
+
+/** Tells a credential from `create()` or `get()` from a `null` or other credential. */
+function isPublicKeyCredential(
+  credential: Credential | null
+): credential is PublicKeyCredential {
+  return credential !== null && credential.type === 'public-key';
+}
 
 /**
  * Tells JSON options from native options. `challenge` is required in both
@@ -318,7 +321,7 @@ export class WebAuthnService {
    * options with `buildAuthenticationOptions`.
    *
    * @param options Native or JSON request options
-   * @returns Observable containing the authentication response with assertion details
+   * @returns Observable of the standard `AuthenticationResponseJSON`, ready to send to your server
    *
    * @throws {UnsupportedOperationError} When WebAuthn is not supported
    * @throws {InvalidOptionsError} When provided options are invalid
@@ -346,7 +349,7 @@ export class WebAuthnService {
     options:
       | PublicKeyCredentialRequestOptions
       | PublicKeyCredentialRequestOptionsJSON
-  ): Observable<AuthenticationResponse> {
+  ): Observable<AuthenticationResponseJSON> {
     if (!this.isSupported()) {
       return throwError(
         () =>
@@ -372,7 +375,14 @@ export class WebAuthnService {
     }
 
     return from(navigator.credentials.get({ publicKey })).pipe(
-      map((credential) => this.processAuthenticationResult(credential)),
+      map((credential) => {
+        if (!isPublicKeyCredential(credential)) {
+          throw new AuthenticatorError(
+            'No credential returned from authenticator'
+          );
+        }
+        return toAuthenticationJSON(credential);
+      }),
       catchError((error) => this.handleWebAuthnError(error))
     );
   }
@@ -474,7 +484,7 @@ export class WebAuthnService {
    */
   authenticateRemote<T extends object>(
     request?: T
-  ): Observable<AuthenticationResponse> {
+  ): Observable<AuthenticationResponseJSON> {
     const endpoint = this.config.remoteEndpoints?.authentication;
     if (!endpoint) {
       return throwError(
@@ -544,47 +554,6 @@ export class WebAuthnService {
     }
 
     return throwError(() => error);
-  }
-
-  /**
-   * Processes the result of a WebAuthn authentication operation.
-   * Converts the browser credential response into a structured AuthenticationResponse.
-   *
-   * @param credential The credential returned by navigator.credentials.get()
-   * @returns Structured authentication response with parsed assertion data
-   * @throws {AuthenticatorError} When authentication fails or returns null
-   * @private
-   */
-  private processAuthenticationResult(
-    credential: Credential | null
-  ): AuthenticationResponse {
-    if (!isPublicKeyCredential(credential)) {
-      throw new AuthenticatorError('No credential returned from authenticator');
-    }
-
-    const response = credential.response as AuthenticatorAssertionResponse;
-    const credentialId = encodeBase64url(credential.rawId);
-
-    let userHandle: string | undefined;
-    if (response.userHandle) {
-      userHandle = encodeBase64url(response.userHandle);
-    }
-
-    // Create the complete raw response for advanced use cases
-    const rawResponse: WebAuthnAuthenticationResult = {
-      credentialId,
-      authenticatorData: encodeBase64url(response.authenticatorData),
-      clientDataJSON: encodeBase64url(response.clientDataJSON),
-      signature: encodeBase64url(response.signature),
-      userHandle,
-    };
-
-    return {
-      success: true,
-      credentialId,
-      userHandle,
-      rawResponse,
-    };
   }
 
   /**

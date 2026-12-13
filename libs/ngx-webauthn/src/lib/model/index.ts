@@ -20,9 +20,5 @@ export type {
   RegisterConfig,
 } from './operation-config';
 
-// Response interfaces (includes both raw and enhanced responses)
-export type {
-  AuthenticationResponse,
-  WebAuthnAuthenticationResult,
-  WebAuthnSupport,
-} from './response';
+// Browser support
+export type { WebAuthnSupport } from './support';

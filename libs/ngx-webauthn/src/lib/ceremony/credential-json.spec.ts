@@ -1,10 +1,12 @@
 import {
+  fakeAuthenticationCredential,
   fakeRegistrationCredential,
   useFakeCredentials,
 } from '../../testing/fake-credentials';
 import {
   parseCreationOptions,
   parseRequestOptions,
+  toAuthenticationJSON,
   toRegistrationJSON,
 } from './credential-json';
 
@@ -343,5 +345,95 @@ describe('toRegistrationJSON', () => {
     expect(
       toRegistrationJSON(credentialWith({ publicKey: null, attachment: null }))
     ).toStrictEqual(expected);
+  });
+});
+
+describe('toAuthenticationJSON', () => {
+  /** What the fake authentication credential gives, as the standard JSON. */
+  const FAKE_CREDENTIAL_JSON: AuthenticationResponseJSON = {
+    id: 'AQIDBA',
+    rawId: 'AQIDBA',
+    type: 'public-key',
+    authenticatorAttachment: 'platform',
+    clientExtensionResults: {},
+    response: {
+      clientDataJSON: 'CgsM',
+      authenticatorData: 'KCkq',
+      signature: 'MjM0',
+      userHandle: 'PD0-',
+    },
+  };
+
+  function credentialWith(
+    overrides: Partial<{
+      toJSON: () => unknown;
+      userHandle: ArrayBuffer | null;
+      extensionResults: AuthenticationExtensionsClientOutputs;
+    }> = {}
+  ): PublicKeyCredential {
+    const credential = fakeAuthenticationCredential() as unknown as Record<
+      string,
+      unknown
+    >;
+    const response = credential['response'] as Record<string, unknown>;
+    if (overrides.toJSON) {
+      credential['toJSON'] = overrides.toJSON;
+    }
+    if (overrides.userHandle !== undefined) {
+      response['userHandle'] = overrides.userHandle;
+    }
+    if (overrides.extensionResults) {
+      credential['getClientExtensionResults'] = () =>
+        overrides.extensionResults;
+    }
+    return credential as unknown as PublicKeyCredential;
+  }
+
+  it('returns the result of toJSON() where the credential has it', () => {
+    const native = { id: 'native' } as unknown as AuthenticationResponseJSON;
+    const toJSON = jest.fn(() => native);
+
+    expect(toAuthenticationJSON(credentialWith({ toJSON }))).toBe(native);
+    expect(toJSON).toHaveBeenCalledTimes(1);
+  });
+
+  it('converts by hand where the credential has no toJSON()', () => {
+    expect(toAuthenticationJSON(credentialWith())).toStrictEqual(
+      FAKE_CREDENTIAL_JSON
+    );
+  });
+
+  it('gives the fallback result where toJSON() throws', () => {
+    const toJSON = jest.fn(() => {
+      throw new TypeError('toJSON is broken');
+    });
+
+    expect(toAuthenticationJSON(credentialWith({ toJSON }))).toStrictEqual(
+      FAKE_CREDENTIAL_JSON
+    );
+    expect(toJSON).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves userHandle out where the authenticator gives none', () => {
+    const result = toAuthenticationJSON(credentialWith({ userHandle: null }));
+
+    expect(result.response).not.toHaveProperty('userHandle');
+    expect(result.response.signature).toBe('MjM0');
+  });
+
+  it('encodes the binary extension results as base64url', () => {
+    const result = toAuthenticationJSON(
+      credentialWith({
+        extensionResults: {
+          prf: { enabled: true, results: { first: BYTES_910 } },
+          largeBlob: { blob: BYTES_FBFFBF },
+        },
+      })
+    );
+
+    expect(result.clientExtensionResults).toStrictEqual({
+      prf: { enabled: true, results: { first: 'CQo' } },
+      largeBlob: { blob: '-_-_' },
+    });
   });
 });

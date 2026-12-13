@@ -18,13 +18,6 @@ import {
 } from '../model/service-config';
 import { WebAuthnService } from './webauthn.service';
 
-// Mock PublicKeyCredential class
-class MockPublicKeyCredential {
-  type = 'public-key';
-
-  constructor(public rawId: ArrayBuffer, public response: any) {}
-}
-
 describe('WebAuthnService', () => {
   let service: WebAuthnService;
   let mockNavigator: any;
@@ -442,26 +435,6 @@ describe('WebAuthnService', () => {
       challenge: new Uint8Array([5, 6, 7, 8]),
       timeout: 60000,
     };
-
-    it('should handle authentication without userHandle', (done) => {
-      const mockCredential = new MockPublicKeyCredential(new ArrayBuffer(32), {
-        authenticatorData: new ArrayBuffer(64),
-        clientDataJSON: new ArrayBuffer(64),
-        signature: new ArrayBuffer(64),
-        userHandle: null,
-      });
-
-      mockCredentials.get.mockResolvedValue(mockCredential);
-
-      service.authenticate(mockRequestOptions).subscribe({
-        next: (result) => {
-          expect(result.success).toBe(true);
-          expect(result.userHandle).toBeUndefined();
-          done();
-        },
-        error: done,
-      });
-    });
 
     it('should throw error when WebAuthn is not supported', (done) => {
       jest.spyOn(service, 'isSupported').mockReturnValue(false);

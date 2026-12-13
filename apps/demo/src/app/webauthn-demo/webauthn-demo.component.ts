@@ -15,7 +15,6 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import {
   AuthenticateConfig,
-  AuthenticationResponse,
   AuthenticatorError,
   InvalidRemoteOptionsError,
   PresetName,
@@ -600,16 +599,14 @@ interface StoredCredential {
                   <div class="result-content">
                     <p>
                       <strong>Credential ID:</strong>
-                      {{
-                        lastAuthenticationResult()!.credentialId.substring(
-                          0,
-                          20
-                        )
-                      }}...
+                      {{ lastAuthenticationResult()!.id.substring(0, 20) }}...
                     </p>
                     <p>
                       <strong>User Handle:</strong>
-                      {{ lastAuthenticationResult()!.userHandle || 'None' }}
+                      {{
+                        lastAuthenticationResult()!.response.userHandle ||
+                          'None'
+                      }}
                     </p>
                     <p>
                       <strong>Authenticated:</strong>
@@ -1663,7 +1660,7 @@ export class WebAuthnDemoComponent {
   isRegistering = signal(false);
   isAuthenticating = signal(false);
   lastRegistrationResult = signal<RegistrationResponseJSON | null>(null);
-  lastAuthenticationResult = signal<AuthenticationResponse | null>(null);
+  lastAuthenticationResult = signal<AuthenticationResponseJSON | null>(null);
   storedCredentials = signal<StoredCredential[]>([]);
 
   // NEW: Mode management
@@ -1849,18 +1846,18 @@ export class WebAuthnDemoComponent {
   /**
    * Verify authentication with backend
    */
-  verifyAuthentication(response: AuthenticationResponse): void {
+  verifyAuthentication(response: AuthenticationResponseJSON): void {
     fetch('http://localhost:3001/api/webauthn/authenticate/verify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(response),
+      body: JSON.stringify({ response }),
     })
       .then((res) => res.json())
       .then((result) => {
-        if (result.success) {
+        if (result.verified) {
           console.log('Authentication verified by backend');
         } else {
-          console.error('Authentication verification failed:', result.message);
+          console.error('Authentication verification failed:', result.error);
         }
       })
       .catch((error) => {
@@ -2214,7 +2211,7 @@ export class WebAuthnDemoComponent {
     };
 
     this.webAuthnService.authenticate(customOptions).subscribe({
-      next: (result: AuthenticationResponse) => {
+      next: (result: AuthenticationResponseJSON) => {
         this.lastAuthenticationResult.set(result);
         this.snackBar.open('Authentication successful!', 'Close', {
           duration: 3000,

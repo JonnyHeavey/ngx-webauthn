@@ -129,7 +129,7 @@ describe('WebAuthnService options input', () => {
     });
   });
 
-  describe('B8: JSON options work where the browser has no JSON parser', () => {
+  describe('B8: JSON options work where the browser has no JSON parser or toJSON', () => {
     beforeEach(() => {
       delete fake.PublicKeyCredential.parseCreationOptionsFromJSON;
       delete fake.PublicKeyCredential.parseRequestOptionsFromJSON;
@@ -148,8 +148,9 @@ describe('WebAuthnService options input', () => {
         excludeCredentials: [{ type: 'public-key', id: 'BQYHCA' }],
       };
 
-      await firstValueFrom(service.register(options));
+      const response = await firstValueFrom(service.register(options));
 
+      expect(response.response).toHaveProperty('attestationObject', 'FBUW');
       expect(fake.create).toHaveBeenCalledTimes(1);
       expect(fake.create.mock.calls[0][0]?.publicKey).toEqual({
         rp: { name: 'Server RP' },
@@ -172,8 +173,9 @@ describe('WebAuthnService options input', () => {
         allowCredentials: [{ type: 'public-key', id: 'BQYHCA' }],
       };
 
-      await firstValueFrom(service.authenticate(options));
+      const response = await firstValueFrom(service.authenticate(options));
 
+      expect(response.response.signature).toBe('MjM0');
       expect(fake.get).toHaveBeenCalledTimes(1);
       expect(publicKeyPassedToGet()).toEqual({
         challenge: CHALLENGE_BYTES,
@@ -318,8 +320,8 @@ describe('WebAuthnService options input', () => {
       const response = await firstValueFrom(service.authenticate(options));
 
       expect(publicKeyPassedToGet()).toBe(options);
-      expect(response.success).toBe(true);
-      expect(response.credentialId).toBe('CQk');
+      expect(response.id).toBe('CQk');
+      expect(response.response.signature).toBe('MjM0');
     });
   });
 });

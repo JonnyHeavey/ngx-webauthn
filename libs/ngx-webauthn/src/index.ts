@@ -15,10 +15,9 @@ export type {
 // Providers
 export { provideWebAuthn } from './lib/providers/webauthn.providers';
 
-// Core models and response types
+// Core models
 export type {
   AuthenticateConfig,
-  AuthenticationResponse,
   PresetName,
   RegisterConfig,
   WebAuthnSupport,

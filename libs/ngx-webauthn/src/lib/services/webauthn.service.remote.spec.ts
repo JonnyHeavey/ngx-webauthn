@@ -177,7 +177,7 @@ describe('WebAuthnService remote methods', () => {
         expect(req.request.body).toEqual({ sessionId: 'abc' });
         req.flush(requestOptions);
 
-        expect((await result).success).toBe(true);
+        expect((await result).response.signature).toBe('MjM0');
         expect(fake.get).toHaveBeenCalledTimes(1);
       });
 
@@ -188,7 +188,7 @@ describe('WebAuthnService remote methods', () => {
         expect(req.request.body).toEqual({});
         req.flush(requestOptions);
 
-        expect((await result).success).toBe(true);
+        expect((await result).response.signature).toBe('MjM0');
       });
 
       it('B3: options that name the hybrid transport reach get()', async () => {

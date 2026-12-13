@@ -175,6 +175,47 @@ export function toRegistrationJSON(
   };
 }
 
+/**
+ * Turns a credential from `navigator.credentials.get()` into the standard
+ * JSON response. Uses `PublicKeyCredential.toJSON()` where it exists and does
+ * not throw, and converts by hand otherwise.
+ *
+ * A credential from `get()` always has the authentication shape, so the cast
+ * from the DOM lib's union stays in this function, as in `toRegistrationJSON`.
+ */
+export function toAuthenticationJSON(
+  credential: PublicKeyCredential
+): AuthenticationResponseJSON {
+  if (typeof credential.toJSON === 'function') {
+    try {
+      return credential.toJSON() as AuthenticationResponseJSON;
+    } catch {
+      // A browser whose toJSON() fails gets the conversion below.
+    }
+  }
+
+  const response = credential.response as AuthenticatorAssertionResponse;
+  return {
+    id: credential.id,
+    rawId: encodeBase64url(credential.rawId),
+    type: credential.type,
+    ...(credential.authenticatorAttachment && {
+      authenticatorAttachment: credential.authenticatorAttachment,
+    }),
+    clientExtensionResults: encodeExtensionResults(
+      credential.getClientExtensionResults()
+    ),
+    response: {
+      clientDataJSON: encodeBase64url(response.clientDataJSON),
+      authenticatorData: encodeBase64url(response.authenticatorData),
+      signature: encodeBase64url(response.signature),
+      ...(response.userHandle && {
+        userHandle: encodeBase64url(response.userHandle),
+      }),
+    },
+  };
+}
+
 /** Encodes the binary outputs of the `prf` and `largeBlob` extensions. */
 function encodeExtensionResults(
   results: AuthenticationExtensionsClientOutputs
