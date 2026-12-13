@@ -26,6 +26,7 @@ export type {
 export {
   AuthenticatorError,
   CeremonyAbortedError,
+  CeremonyAlreadyPendingError,
   CeremonyNotAllowedError,
   InvalidOptionsError,
   InvalidRemoteOptionsError,

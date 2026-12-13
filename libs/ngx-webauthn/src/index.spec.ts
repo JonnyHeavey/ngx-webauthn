@@ -63,6 +63,7 @@ describe('the exported names, types included', () => {
         'AuthenticateConfig',
         'AuthenticatorError',
         'CeremonyAbortedError',
+        'CeremonyAlreadyPendingError',
         'CeremonyNotAllowedError',
         'DEFAULT_WEBAUTHN_CONFIG',
         'EXTERNAL_SECURITY_KEY_PRESET',

@@ -12,6 +12,7 @@ export enum WebAuthnErrorType {
   NOT_SUPPORTED = 'NOT_SUPPORTED',
   NOT_ALLOWED = 'NOT_ALLOWED',
   ABORTED = 'ABORTED',
+  ALREADY_PENDING = 'ALREADY_PENDING',
   AUTHENTICATOR_ERROR = 'AUTHENTICATOR_ERROR',
   INVALID_OPTIONS = 'INVALID_OPTIONS',
   UNSUPPORTED_OPERATION = 'UNSUPPORTED_OPERATION',
@@ -117,6 +118,37 @@ export class CeremonyAbortedError extends WebAuthnError {
       cause
     );
     this.name = 'CeremonyAbortedError';
+  }
+}
+
+/**
+ * The browser rejected the ceremony with `OperationError`. Chrome does that
+ * when another WebAuthn request is already pending, for example a modal
+ * ceremony that the app started and has not ended; the library aborts only a
+ * pending `'conditional'` request for you. Let that request end, or abort it,
+ * and try again.
+ *
+ * @example
+ * ```typescript
+ * this.webAuthnService.register(options).subscribe({
+ *   error: (error) => {
+ *     if (error instanceof CeremonyAlreadyPendingError) {
+ *       // Another request is still open; offer to try again once it ends.
+ *     }
+ *   },
+ * });
+ * ```
+ */
+export class CeremonyAlreadyPendingError extends WebAuthnError {
+  /** @param cause The `OperationError` the browser threw (optional) */
+  constructor(cause?: unknown) {
+    super(
+      WebAuthnErrorType.ALREADY_PENDING,
+      'The browser refused the operation because another WebAuthn request ' +
+        'is already pending',
+      cause
+    );
+    this.name = 'CeremonyAlreadyPendingError';
   }
 }
 
@@ -353,7 +385,8 @@ export type CeremonyKind = 'create' | 'get';
 /**
  * Maps a value thrown by `navigator.credentials.create()` or `get()` to a
  * `WebAuthnError`, following the error names of WebAuthn Level 3 sections
- * 5.1.3 and 5.1.4. A `WebAuthnError` passes through unchanged. A name the
+ * 5.1.3 and 5.1.4, plus `OperationError`, which Chrome gives when another
+ * request is already pending. A `WebAuthnError` passes through unchanged. A name the
  * library does not know, and any value that is not a `DOMException`, gives
  * a `WebAuthnError` of type `UNKNOWN`. Every result carries the thrown value
  * as `cause`.
@@ -376,6 +409,8 @@ export function toWebAuthnError(
         return new CeremonyNotAllowedError(error);
       case 'AbortError':
         return new CeremonyAbortedError(error);
+      case 'OperationError':
+        return new CeremonyAlreadyPendingError(error);
       case 'InvalidStateError':
         return new AuthenticatorError(
           kind === 'create'

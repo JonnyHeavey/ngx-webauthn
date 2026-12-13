@@ -272,18 +272,19 @@ this.webAuthn.register(options).subscribe({
 });
 ```
 
-| Error                       | What it means                                                                                                                 |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `CeremonyNotAllowedError`   | The browser rejected with `NotAllowedError`. See the note below                                                               |
-| `CeremonyAbortedError`      | The ceremony was aborted: by `AbortError`, the caller's `signal`, or a newer ceremony                                         |
-| `AuthenticatorError`        | The authenticator already holds a credential for the account, is in an invalid state, or returned no credential               |
-| `UnsupportedOperationError` | WebAuthn is missing, or the browser does not support the operation                                                            |
-| `WebAuthnSecurityError`     | A security check failed: check the origin, the relying party id and HTTPS                                                     |
-| `WebAuthnTimeoutError`      | The browser reported a timeout, or the options request timed out                                                              |
-| `InvalidOptionsError`       | A bad option or builder config, a malformed base64url field, a missing remote endpoint, or an `HttpClient` provided as `null` |
-| `RemoteEndpointError`       | The options request failed; `error.context` holds the URL, the status and the operation                                       |
-| `InvalidRemoteOptionsError` | The server's options are not an object with a string `challenge`, or cannot be parsed                                         |
-| `WebAuthnError`             | The base class, with type `UNKNOWN` for a failure that no other class covers                                                  |
+| Error                         | What it means                                                                                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CeremonyNotAllowedError`     | The browser rejected with `NotAllowedError`. See the note below                                                                                                    |
+| `CeremonyAbortedError`        | The ceremony was aborted: by `AbortError`, the caller's `signal`, or a newer ceremony                                                                              |
+| `CeremonyAlreadyPendingError` | The browser rejected with `OperationError`, which Chrome gives when another WebAuthn request is already pending. Let that request end, or abort it, then try again |
+| `AuthenticatorError`          | The authenticator already holds a credential for the account, is in an invalid state, or returned no credential                                                    |
+| `UnsupportedOperationError`   | WebAuthn is missing, or the browser does not support the operation                                                                                                 |
+| `WebAuthnSecurityError`       | A security check failed: check the origin, the relying party id and HTTPS                                                                                          |
+| `WebAuthnTimeoutError`        | The browser reported a timeout, or the options request timed out                                                                                                   |
+| `InvalidOptionsError`         | A bad option or builder config, a malformed base64url field, a missing remote endpoint, or an `HttpClient` provided as `null`                                      |
+| `RemoteEndpointError`         | The options request failed; `error.context` holds the URL, the status and the operation                                                                            |
+| `InvalidRemoteOptionsError`   | The server's options are not an object with a string `challenge`, or cannot be parsed                                                                              |
+| `WebAuthnError`               | The base class, with type `UNKNOWN` for a failure that no other class covers                                                                                       |
 
 **`CeremonyNotAllowedError` is a catch-all.** The specification gives `NotAllowedError` for a dismissed prompt, a timeout, a policy block and other reasons alike, and deliberately does not say which, so that a page cannot learn what the user did. The library cannot tell "the user cancelled" from the rest. Do not show "you cancelled"; say that the operation did not go ahead and offer to try again.
 
@@ -334,7 +335,8 @@ See the [demo README](apps/demo/README.md) and the [backend README](apps/webauth
 | `UserCancelledError`                                                       | `CeremonyNotAllowedError`, which also covers a timeout and a policy block                                                                                 |
 | `TimeoutError`, `SecurityError`                                            | `WebAuthnTimeoutError`, `WebAuthnSecurityError`                                                                                                           |
 | `NetworkError`                                                             | Removed                                                                                                                                                   |
-| `WebAuthnErrorType.USER_CANCELLED`, `NETWORK_ERROR`                        | Removed; `NOT_ALLOWED` and `ABORTED` added. The enum is now exported                                                                                      |
+| `WebAuthnErrorType.USER_CANCELLED`, `NETWORK_ERROR`                        | Removed; `NOT_ALLOWED`, `ABORTED` and `ALREADY_PENDING` added. The enum is now exported                                                                   |
+| A DOM `OperationError` gives a `WebAuthnError` of type `UNKNOWN`           | `CeremonyAlreadyPendingError`, type `ALREADY_PENDING`                                                                                                     |
 | `error.originalError`                                                      | Deprecated; read `error.cause`                                                                                                                            |
 | `WebAuthnSupport.supportedTransports`                                      | Removed; `isConditionalMediationAvailable` added                                                                                                          |
 | The ceremony starts when the method is called                              | The ceremony starts on subscribe; unsubscribing aborts it                                                                                                 |

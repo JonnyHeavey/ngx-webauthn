@@ -261,6 +261,8 @@ export class WebAuthnService {
    * `CeremonyNotAllowedError` when the user dismisses the prompt, the
    * operation times out, or a policy blocks it; `CeremonyAbortedError` when
    * the browser or the caller's `signal` aborts it;
+   * `CeremonyAlreadyPendingError` when the browser reports that another
+   * WebAuthn request is already pending;
    * `AuthenticatorError` when the authenticator already holds a credential
    * for the account, or reports an error; `WebAuthnTimeoutError` when the
    * browser reports a timeout;
@@ -349,6 +351,8 @@ export class WebAuthnService {
    * operation times out, or a policy blocks it; `CeremonyAbortedError` when
    * the browser or the caller's `signal` aborts it, or, for a `'conditional'`
    * request, when a newer ceremony starts;
+   * `CeremonyAlreadyPendingError` when the browser reports that another
+   * WebAuthn request is already pending;
    * `AuthenticatorError` when the authenticator reports an error;
    * `WebAuthnTimeoutError` when the browser reports a timeout;
    * `WebAuthnSecurityError` when a security violation occurs.

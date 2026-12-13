@@ -1,6 +1,7 @@
 import {
   AuthenticatorError,
   CeremonyAbortedError,
+  CeremonyAlreadyPendingError,
   CeremonyNotAllowedError,
   InvalidOptionsError,
   InvalidRemoteOptionsError,
@@ -27,6 +28,11 @@ describe('toWebAuthnError', () => {
         WebAuthnErrorType.NOT_ALLOWED,
       ],
       ['AbortError', CeremonyAbortedError, WebAuthnErrorType.ABORTED],
+      [
+        'OperationError',
+        CeremonyAlreadyPendingError,
+        WebAuthnErrorType.ALREADY_PENDING,
+      ],
       [
         'InvalidStateError',
         AuthenticatorError,
@@ -161,6 +167,7 @@ describe('WebAuthnError', () => {
     const errors = [
       new CeremonyNotAllowedError(cause),
       new CeremonyAbortedError(cause),
+      new CeremonyAlreadyPendingError(cause),
       new AuthenticatorError('m', cause),
       new InvalidOptionsError('m', cause),
       new UnsupportedOperationError('m', cause),
