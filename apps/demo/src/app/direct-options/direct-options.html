@@ -1,0 +1,144 @@
+<mat-card>
+  <mat-card-header>
+    <mat-card-title>Direct WebAuthn Options</mat-card-title>
+    <mat-card-subtitle>
+      Use raw WebAuthn options for maximum control
+    </mat-card-subtitle>
+  </mat-card-header>
+  <mat-card-content>
+    <div class="direct-options-info">
+      <p>
+        This section demonstrates how to use the library with direct
+        <code>PublicKeyCredentialCreationOptions</code> and
+        <code>PublicKeyCredentialRequestOptions</code> instead of presets.
+      </p>
+    </div>
+
+    <form class="direct-options-form">
+      <div class="form-row">
+        <mat-form-field appearance="outline">
+          <mat-label>Username</mat-label>
+          <input
+            matInput
+            [(ngModel)]="directOptionsForm.username"
+            name="directUsername"
+            required
+          />
+          <mat-icon matSuffix>person</mat-icon>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Display Name</mat-label>
+          <input
+            matInput
+            [(ngModel)]="directOptionsForm.displayName"
+            name="directDisplayName"
+            required
+          />
+          <mat-icon matSuffix>badge</mat-icon>
+        </mat-form-field>
+      </div>
+
+      <div class="form-row">
+        <mat-form-field appearance="outline">
+          <mat-label>Timeout (ms)</mat-label>
+          <input
+            matInput
+            type="number"
+            [(ngModel)]="directOptionsForm.timeout"
+            name="directTimeout"
+            min="10000"
+            max="300000"
+          />
+          <mat-icon matSuffix>timer</mat-icon>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>User Verification</mat-label>
+          <mat-select
+            [(ngModel)]="directOptionsForm.userVerification"
+            name="directUserVerification"
+          >
+            <mat-option value="required">Required</mat-option>
+            <mat-option value="preferred">Preferred</mat-option>
+            <mat-option value="discouraged">Discouraged</mat-option>
+          </mat-select>
+          <mat-icon matSuffix>verified_user</mat-icon>
+        </mat-form-field>
+      </div>
+
+      <div class="form-row">
+        <mat-form-field appearance="outline">
+          <mat-label>Attestation</mat-label>
+          <mat-select
+            [(ngModel)]="directOptionsForm.attestation"
+            name="directAttestation"
+          >
+            <mat-option value="none">None</mat-option>
+            <mat-option value="indirect">Indirect</mat-option>
+            <mat-option value="direct">Direct</mat-option>
+            <mat-option value="enterprise">Enterprise</mat-option>
+          </mat-select>
+          <mat-icon matSuffix>security</mat-icon>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Resident Key</mat-label>
+          <mat-select
+            [(ngModel)]="directOptionsForm.residentKey"
+            name="directResidentKey"
+          >
+            <mat-option value="discouraged">Discouraged</mat-option>
+            <mat-option value="preferred">Preferred</mat-option>
+            <mat-option value="required">Required</mat-option>
+          </mat-select>
+          <mat-icon matSuffix>key</mat-icon>
+        </mat-form-field>
+      </div>
+
+      <div class="form-actions">
+        <button
+          mat-raised-button
+          color="primary"
+          [disabled]="
+        store.isDirectRegistering() || !isDirectOptionsFormValid()
+      "
+          (click)="registerWithDirectOptions()"
+        >
+          @if (store.isDirectRegistering()) {
+          <mat-spinner diameter="20"></mat-spinner>
+          Creating Credential... } @else {
+          <ng-container>
+            <mat-icon>add_circle</mat-icon>
+            Register with Direct Options
+          </ng-container>
+          }
+        </button>
+
+        @if (store.storedCredentials().length > 0) {
+        <button
+          mat-raised-button
+          color="accent"
+          [disabled]="store.isDirectAuthenticating()"
+          (click)="authenticateWithDirectOptions()"
+        >
+          @if (store.isDirectAuthenticating()) {
+          <mat-spinner diameter="20"></mat-spinner>
+          Authenticating... } @else {
+          <ng-container>
+            <mat-icon>login</mat-icon>
+            Authenticate with Direct Options
+          </ng-container>
+          }
+        </button>
+        }
+      </div>
+    </form>
+
+    <div class="direct-options-example">
+      <h4>Generated Options Preview:</h4>
+      <p>This shows how your form inputs translate to WebAuthn options:</p>
+      <pre><code>{{ getDirectOptionsPreview() }}</code></pre>
+    </div>
+  </mat-card-content>
+</mat-card>

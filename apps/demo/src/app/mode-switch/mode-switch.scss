@@ -1,0 +1,546 @@
+:host {
+  display: block;
+}
+
+/* Mode Header Card */
+.mode-header-card {
+  margin-bottom: 20px;
+  border: 3px solid transparent;
+  transition: all 0.3s ease;
+}
+
+.remote-mode-active .mode-header-card {
+  border-color: #2196f3;
+  box-shadow: 0 4px 12px rgba(33, 150, 243, 0.2);
+}
+
+.mode-header-content {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.mode-title-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.mode-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-size: 28px;
+  color: #1976d2;
+}
+
+.mode-title mat-icon {
+  font-size: 36px;
+  width: 36px;
+  height: 36px;
+}
+
+.remote-badge,
+.mock-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-radius: 20px;
+  font-weight: 600;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.remote-badge {
+  background: linear-gradient(135deg, #2196f3, #1976d2);
+  color: white;
+  box-shadow: 0 2px 8px rgba(33, 150, 243, 0.4);
+}
+
+.mock-badge {
+  background: linear-gradient(135deg, #757575, #616161);
+  color: white;
+  box-shadow: 0 2px 8px rgba(117, 117, 117, 0.4);
+}
+
+.remote-badge mat-icon,
+.mock-badge mat-icon {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+}
+
+/* Mode Toggle Section */
+.mode-toggle-section {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.mode-toggle-label {
+  text-align: center;
+}
+
+.mode-toggle-label strong {
+  display: block;
+  font-size: 20px;
+  color: #333;
+  margin-bottom: 8px;
+}
+
+.mode-toggle-subtitle {
+  color: #666;
+  margin: 0;
+  font-size: 14px;
+}
+
+.mode-toggle-buttons {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.mode-button {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  padding: 16px 24px !important;
+  min-width: 280px;
+  border-width: 2px !important;
+  transition: all 0.3s ease;
+}
+
+.mode-button.active-mode {
+  border-width: 3px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.mode-button mat-icon {
+  font-size: 32px !important;
+  width: 32px !important;
+  height: 32px !important;
+}
+
+.mode-button-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+}
+
+.mode-button-content strong {
+  font-size: 16px;
+}
+
+.mode-button-desc {
+  font-size: 12px;
+  color: #666;
+  font-weight: normal;
+}
+
+/* Backend Status Section */
+.backend-status-section {
+  margin-top: 16px;
+  padding: 20px;
+  background-color: #f5f5f5;
+  border-radius: 8px;
+  border: 2px solid #e0e0e0;
+}
+
+.backend-status-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.backend-status-header strong {
+  font-size: 16px;
+  color: #333;
+}
+
+.test-connection-btn {
+  width: 40px;
+  height: 40px;
+}
+
+.backend-status-indicator {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  transition: all 0.3s ease;
+}
+
+.backend-status-indicator.connected {
+  background-color: #e8f5e9;
+  border: 2px solid #4caf50;
+}
+
+.backend-status-indicator.disconnected {
+  background-color: #ffebee;
+  border: 2px solid #f44336;
+}
+
+.status-icon {
+  font-size: 32px;
+}
+
+.status-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.status-text strong {
+  font-size: 18px;
+}
+
+.status-detail {
+  font-size: 14px;
+  color: #666;
+}
+
+/* Backend Error Panel */
+.backend-error-panel {
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+  background-color: #ffebee;
+  border-left: 4px solid #f44336;
+  border-radius: 4px;
+  margin-top: 12px;
+}
+
+.error-icon {
+  color: #f44336;
+  font-size: 32px;
+  width: 32px;
+  height: 32px;
+}
+
+.error-content {
+  flex: 1;
+}
+
+.error-content strong {
+  display: block;
+  color: #d32f2f;
+  margin-bottom: 8px;
+  font-size: 16px;
+}
+
+.error-content p {
+  margin: 8px 0;
+  color: #c62828;
+}
+
+.error-actions {
+  margin-top: 12px;
+  padding: 12px;
+  background-color: white;
+  border-radius: 4px;
+}
+
+.error-actions strong {
+  color: #333;
+  margin-bottom: 8px;
+}
+
+.error-actions ol {
+  margin: 8px 0 0 20px;
+  color: #555;
+}
+
+.error-actions li {
+  margin: 8px 0;
+}
+
+.error-actions code {
+  background-color: #f5f5f5;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-family: 'Courier New', monospace;
+  font-size: 13px;
+  color: #d32f2f;
+}
+
+/* Mode Unavailable */
+.mode-unavailable {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  background-color: #fff3e0;
+  border: 2px solid #ff9800;
+  border-radius: 8px;
+}
+
+.mode-unavailable mat-icon {
+  font-size: 32px;
+  width: 32px;
+  height: 32px;
+  color: #ff9800;
+}
+
+.mode-unavailable strong {
+  display: block;
+  color: #e65100;
+  margin-bottom: 4px;
+}
+
+.mode-unavailable p {
+  margin: 0;
+  color: #666;
+}
+
+/* Mode Info Card */
+.mode-info-card {
+  margin-bottom: 20px;
+}
+
+.mode-info-content {
+  padding: 16px 0;
+}
+
+.mode-info-section {
+  padding: 16px 0;
+}
+
+.mode-info-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px 0;
+  color: #1976d2;
+  font-size: 18px;
+}
+
+.mode-info-section h3 mat-icon {
+  font-size: 24px;
+  width: 24px;
+  height: 24px;
+}
+
+.mode-info-section p {
+  margin: 8px 0;
+  color: #555;
+  line-height: 1.6;
+}
+
+.mode-info-section strong {
+  color: #333;
+}
+
+.remote-benefits {
+  margin-top: 12px;
+  padding: 12px;
+  background-color: #e8f5e9;
+  border-left: 4px solid #4caf50;
+  border-radius: 4px;
+}
+
+.remote-benefits strong {
+  display: block;
+  color: #2e7d32;
+  margin-bottom: 8px;
+}
+
+.remote-benefits ul {
+  margin: 8px 0 0 20px;
+  padding: 0;
+}
+
+.remote-benefits li {
+  margin: 6px 0;
+  color: #1b5e20;
+}
+
+/* Getting Started Panel */
+.getting-started-panel {
+  margin-top: 20px;
+  padding: 20px;
+  background: linear-gradient(135deg, #e3f2fd, #bbdefb);
+  border-radius: 8px;
+  border: 2px solid #2196f3;
+}
+
+.getting-started-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px 0;
+  color: #1565c0;
+  font-size: 18px;
+}
+
+.getting-started-panel h3 mat-icon {
+  font-size: 24px;
+  width: 24px;
+  height: 24px;
+}
+
+.getting-started-steps {
+  margin: 16px 0;
+  padding-left: 20px;
+  color: #333;
+}
+
+.getting-started-steps li {
+  margin: 12px 0;
+  line-height: 1.6;
+}
+
+.getting-started-steps code {
+  background-color: #1976d2;
+  color: white;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-family: 'Courier New', monospace;
+  font-size: 13px;
+}
+
+.expected-behavior {
+  margin-top: 16px;
+  padding: 12px;
+  background-color: white;
+  border-radius: 4px;
+}
+
+.expected-behavior strong {
+  display: block;
+  color: #1565c0;
+  margin-bottom: 8px;
+}
+
+.expected-behavior ul {
+  margin: 8px 0 0 20px;
+  padding: 0;
+}
+
+.expected-behavior li {
+  margin: 6px 0;
+  color: #555;
+}
+
+/* Challenge Card */
+.challenge-card {
+  margin-bottom: 20px;
+  border: 3px solid #2196f3;
+  box-shadow: 0 4px 12px rgba(33, 150, 243, 0.2);
+}
+
+.challenge-card mat-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #1976d2;
+}
+
+.challenge-card mat-card-title mat-icon {
+  font-size: 28px;
+  width: 28px;
+  height: 28px;
+}
+
+.challenge-display {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.challenge-label {
+  font-size: 16px;
+  color: #333;
+}
+
+.challenge-value {
+  padding: 16px;
+  background-color: #f5f5f5;
+  border: 2px solid #e0e0e0;
+  border-radius: 8px;
+}
+
+.challenge-value code {
+  display: block;
+  word-break: break-all;
+  font-family: 'Courier New', monospace;
+  font-size: 13px;
+  color: #333;
+  line-height: 1.6;
+}
+
+.challenge-explanation {
+  display: flex;
+  gap: 12px;
+  padding: 16px;
+  background-color: #e3f2fd;
+  border-left: 4px solid #2196f3;
+  border-radius: 4px;
+}
+
+.challenge-explanation mat-icon {
+  font-size: 24px;
+  width: 24px;
+  height: 24px;
+  color: #1976d2;
+  flex-shrink: 0;
+}
+
+.challenge-explanation p {
+  margin: 8px 0;
+  color: #555;
+  line-height: 1.6;
+}
+
+.challenge-note {
+  margin-top: 8px;
+  padding: 8px;
+  background-color: #fff;
+  border-radius: 4px;
+  font-size: 13px;
+  color: #666;
+}
+
+@media (max-width: 768px) {
+  .mode-title {
+    font-size: 24px;
+  }
+
+  .mode-title mat-icon {
+    font-size: 28px;
+    width: 28px;
+    height: 28px;
+  }
+
+  .mode-toggle-buttons {
+    flex-direction: column;
+  }
+
+  .mode-button {
+    min-width: 100%;
+  }
+
+  .backend-status-indicator {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .backend-error-panel {
+    flex-direction: column;
+  }
+
+  .mode-unavailable {
+    flex-direction: column;
+    text-align: center;
+  }
+}

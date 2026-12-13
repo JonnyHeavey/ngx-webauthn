@@ -97,7 +97,11 @@
       "options": {
         "targetName": "test"
       },
-      "include": ["apps/webauthn-backend/**/*", "libs/ngx-webauthn/**/*"]
+      "include": [
+        "apps/demo/**/*",
+        "apps/webauthn-backend/**/*",
+        "libs/ngx-webauthn/**/*"
+      ]
     }
   ]
 }
