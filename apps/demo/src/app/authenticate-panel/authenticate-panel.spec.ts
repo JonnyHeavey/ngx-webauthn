@@ -107,6 +107,24 @@ describe('AuthenticatePanel', () => {
     expect(successShown()).toBe(true);
   });
 
+  it('in backend mode asks for the options of the credential on the card that was clicked', async () => {
+    const { element, store, fixture } = await render();
+    store.toggleMode();
+    store.registrationForm.username = 'someone-else';
+    await settle(fixture);
+
+    const cardButton = element.querySelector<HTMLButtonElement>(
+      '.credential-card button'
+    );
+    cardButton?.click();
+    await settle(fixture);
+
+    expect(service.authenticateRemote).toHaveBeenCalledTimes(1);
+    expect(service.authenticateRemote.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ credentialId: 'cred-1' })
+    );
+  });
+
   it('in backend mode shows the rejection and no result or success message when the backend rejects', async () => {
     backend.verifyAuthentication.mockResolvedValue({
       verified: false,

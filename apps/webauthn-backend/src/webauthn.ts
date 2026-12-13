@@ -4,6 +4,7 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
   type AuthenticationResponseJSON,
+  type AuthenticatorTransportFuture,
   type RegistrationResponseJSON,
   type WebAuthnCredential,
 } from '@simplewebauthn/server';
@@ -72,12 +73,15 @@ export function verifyRegistration(
 
 export function authenticationOptions(
   rp: RelyingParty,
-  credentialIds: string[]
+  credentials: { id: string; transports?: AuthenticatorTransportFuture[] }[]
 ) {
   return generateAuthenticationOptions({
     rpID: rp.rpID,
     userVerification: 'preferred',
-    allowCredentials: credentialIds.map((id) => ({ id })),
+    allowCredentials: credentials.map(({ id, transports }) => ({
+      id,
+      transports,
+    })),
   });
 }
 

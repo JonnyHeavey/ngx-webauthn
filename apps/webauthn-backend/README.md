@@ -35,7 +35,7 @@ Environment variables, all optional:
 | `GET /api/health`                         |                                                 | `{ "status": "ok" }`                     |
 | `POST /api/webauthn/register/options`     | `{ username, displayName? }`                    | `PublicKeyCredentialCreationOptionsJSON` |
 | `POST /api/webauthn/register/verify`      | `{ response }`, a `RegistrationResponseJSON`    | `{ "verified": true }`                   |
-| `POST /api/webauthn/authenticate/options` | `{ username? }`                                 | `PublicKeyCredentialRequestOptionsJSON`  |
+| `POST /api/webauthn/authenticate/options` | `{ username?, credentialId? }`                  | `PublicKeyCredentialRequestOptionsJSON`  |
 | `POST /api/webauthn/authenticate/verify`  | `{ response }`, an `AuthenticationResponseJSON` | `{ "verified": true, "username" }`       |
 
 A verify route answers a failure with status 400 and `{ "verified": false, "error" }`. Other 400 answers carry `{ "error" }`. Extra fields in a request body are ignored.
@@ -46,7 +46,8 @@ A verify route answers a failure with status 400 and `{ "verified": false, "erro
 - Registration verifies the challenge, origin and RP id with `verifyRegistrationResponse`, requests no attestation (`none`), and stores the credential id, public key, counter and transports. A username that is registered again gets another credential under the same user handle.
 - The user handle is 32 random bytes. The server makes it for a username with no stored credential, and keeps it with the user's first verified credential. It is not the username.
 - Authentication looks the credential up by `response.id`, then verifies the signature, challenge, origin, RP id and signature counter with `verifyAuthenticationResponse`, and stores the new counter. A counter that does not advance is rejected when the stored or the reported counter is non-zero.
-- With a known `username`, the authentication options list that user's credentials in `allowCredentials`. With none, or an unknown one, the list is empty and the browser offers any discoverable credential.
+- With a `credentialId`, the authentication options list only that credential, with its transports, whatever `username` the body carries. An unknown `credentialId` is refused with 404 `{ "error" }`, and one that is not a string with 400.
+- With no `credentialId` and a known `username`, the authentication options list that user's credentials in `allowCredentials`. With neither, or an unknown `username`, the list is empty and the browser offers any discoverable credential.
 - User verification is requested as `preferred` and is not required.
 - A restart clears all challenges, users and credentials.
 

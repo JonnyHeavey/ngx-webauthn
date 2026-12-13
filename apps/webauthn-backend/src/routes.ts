@@ -1,6 +1,7 @@
 import type {
   AuthenticationResponseJSON,
   RegistrationResponseJSON,
+  WebAuthnCredential,
 } from '@simplewebauthn/server';
 import { Router, type Request, type RequestHandler } from 'express';
 import { randomBytes } from 'node:crypto';
@@ -89,12 +90,25 @@ export function createRoutes(deps: RouteDeps): Router {
       const body = readBody(req);
       const username =
         typeof body['username'] === 'string' ? body['username'] : undefined;
-      const user = username ? credentials.findUser(username) : undefined;
+      const credentialId = body['credentialId'];
+      if (credentialId !== undefined && typeof credentialId !== 'string') {
+        throw new HttpError(400, 'credentialId must be a string');
+      }
 
-      const options = await authenticationOptions(
-        config,
-        user?.credentials.map((c) => c.id) ?? []
-      );
+      let allowed: WebAuthnCredential[];
+      if (credentialId === undefined) {
+        const user = username ? credentials.findUser(username) : undefined;
+        allowed = user?.credentials ?? [];
+      } else {
+        // A named credential wins over any username in the body.
+        const found = credentials.findCredential(credentialId);
+        if (!found) {
+          throw new HttpError(404, 'Unknown credentialId');
+        }
+        allowed = [found.credential];
+      }
+
+      const options = await authenticationOptions(config, allowed);
       challenges.issue(options.challenge, { kind: 'authentication' });
       res.json(options);
     })

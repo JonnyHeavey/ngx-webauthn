@@ -68,6 +68,13 @@ describe('backend routes', () => {
     return res.body as PublicKeyCredentialRequestOptionsJSON;
   }
 
+  /** Registers a user and returns the id of the credential it stored. */
+  async function registerAndGetId(username: string) {
+    const response = authenticator.create(await registrationOptions(username));
+    expect((await verifyRegistration(response)).status).toBe(200);
+    return response.id;
+  }
+
   function verifyAuthentication(response: AuthenticationResponseJSON) {
     return api.post(`${API}/authenticate/verify`).send({ response });
   }
@@ -171,6 +178,73 @@ describe('backend routes', () => {
       const options = await authenticationOptions('nobody');
 
       expect(options.allowCredentials ?? []).toEqual([]);
+    });
+
+    describe('naming a credentialId', () => {
+      function optionsFor(body: object) {
+        return api.post(`${API}/authenticate/options`).send(body);
+      }
+
+      it("list exactly that credential, with its transports, when the username is another user's", async () => {
+        await registerAndGetId('ada');
+        const graceId = await registerAndGetId('grace');
+
+        const res = await optionsFor({
+          username: 'ada',
+          credentialId: graceId,
+        });
+
+        expect(res.status).toBe(200);
+        expect(res.body.allowCredentials).toEqual([
+          { id: graceId, type: 'public-key', transports: ['internal'] },
+        ]);
+      });
+
+      it('list exactly that credential when no username is sent', async () => {
+        const adaId = await registerAndGetId('ada');
+        await registerAndGetId('grace');
+
+        const res = await optionsFor({ credentialId: adaId });
+
+        expect(res.body.allowCredentials).toEqual([
+          { id: adaId, type: 'public-key', transports: ['internal'] },
+        ]);
+      });
+
+      it('refuse an unknown credential id with 404', async () => {
+        await registerAndGetId('ada');
+
+        const res = await optionsFor({
+          username: 'ada',
+          credentialId: 'bm90LXN0b3JlZA',
+        });
+
+        expect(res.status).toBe(404);
+        expect(res.body).toEqual({ error: 'Unknown credentialId' });
+      });
+
+      it('refuse a credentialId that is not a string with 400', async () => {
+        const res = await optionsFor({ credentialId: 7 });
+
+        expect(res.status).toBe(400);
+        expect(res.body).toEqual({ error: 'credentialId must be a string' });
+      });
+
+      it('let the named credential sign in, whoever the username names', async () => {
+        await registerAndGetId('ada');
+        const graceId = await registerAndGetId('grace');
+        const res = await optionsFor({
+          username: 'ada',
+          credentialId: graceId,
+        });
+
+        const verified = await verifyAuthentication(
+          authenticator.get(res.body)
+        );
+
+        expect(verified.status).toBe(200);
+        expect(verified.body).toEqual({ verified: true, username: 'grace' });
+      });
     });
   });
 
