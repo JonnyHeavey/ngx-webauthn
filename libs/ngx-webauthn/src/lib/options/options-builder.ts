@@ -1,0 +1,191 @@
+/**
+ * Builds native browser options from a preset config.
+ *
+ * Pure functions: the result depends only on the arguments, and no argument is
+ * changed. Validation failures throw `InvalidOptionsError`.
+ */
+
+import { copyToArrayBuffer, decodeBase64url } from '../ceremony/base64url';
+import { InvalidOptionsError } from '../errors/webauthn.errors';
+import type { AuthenticateConfig, RegisterConfig } from '../model';
+import type { WebAuthnConfig } from '../model/service-config';
+import {
+  DEFAULT_PUB_KEY_CRED_PARAMS,
+  PRESET_MAP,
+  type PresetName,
+} from '../presets/webauthn.presets';
+
+const FALLBACK_TIMEOUT = 60000;
+const FALLBACK_ATTESTATION: AttestationConveyancePreference = 'none';
+
+type Preset = (typeof PRESET_MAP)[PresetName];
+
+/**
+ * Turns a `RegisterConfig` into `PublicKeyCredentialCreationOptions`.
+ *
+ * @throws {InvalidOptionsError} When the config is incomplete or malformed.
+ */
+export function buildRegistrationOptions(
+  config: RegisterConfig,
+  webAuthnConfig: WebAuthnConfig
+): PublicKeyCredentialCreationOptions {
+  if (!config.username || typeof config.username !== 'string') {
+    throw new InvalidOptionsError('RegisterConfig must have a username');
+  }
+  const challenge = requireChallenge(config.challenge);
+  const preset = resolvePreset(config.preset);
+
+  const authenticatorSelection = resolveAuthenticatorSelection(
+    config.authenticatorSelection,
+    preset,
+    webAuthnConfig.defaultAuthenticatorSelection
+  );
+
+  const options: PublicKeyCredentialCreationOptions = {
+    rp: config.rp || webAuthnConfig.relyingParty,
+    user: {
+      id: toUserId(config.userId, config.username),
+      name: config.username,
+      displayName: config.displayName || config.username,
+    },
+    challenge,
+    pubKeyCredParams: copyAlgorithms(
+      config.pubKeyCredParams ??
+        preset?.pubKeyCredParams ??
+        webAuthnConfig.defaultAlgorithms ??
+        DEFAULT_PUB_KEY_CRED_PARAMS
+    ),
+    timeout:
+      config.timeout ?? (webAuthnConfig.defaultTimeout || FALLBACK_TIMEOUT),
+    attestation:
+      config.attestation ??
+      (webAuthnConfig.defaultAttestation || FALLBACK_ATTESTATION),
+    excludeCredentials: toDescriptors(
+      config.excludeCredentials,
+      'excludeCredentials'
+    ),
+  };
+  if (authenticatorSelection) {
+    options.authenticatorSelection = authenticatorSelection;
+  }
+  if (config.extensions !== undefined) {
+    options.extensions = config.extensions;
+  }
+  return options;
+}
+
+/**
+ * Turns an `AuthenticateConfig` into `PublicKeyCredentialRequestOptions`.
+ *
+ * @throws {InvalidOptionsError} When the config is incomplete or malformed.
+ */
+export function buildAuthenticationOptions(
+  config: AuthenticateConfig,
+  webAuthnConfig: WebAuthnConfig
+): PublicKeyCredentialRequestOptions {
+  const challenge = requireChallenge(config.challenge);
+  const preset = resolvePreset(config.preset);
+
+  const options: PublicKeyCredentialRequestOptions = {
+    challenge,
+    timeout:
+      config.timeout ?? (webAuthnConfig.defaultTimeout || FALLBACK_TIMEOUT),
+    userVerification:
+      config.userVerification ??
+      preset?.authenticatorSelection.userVerification ??
+      (webAuthnConfig.enforceUserVerification ? 'required' : 'preferred'),
+    allowCredentials: toDescriptors(
+      config.allowCredentials,
+      'allowCredentials'
+    ),
+  };
+  if (config.extensions !== undefined) {
+    options.extensions = config.extensions;
+  }
+  return options;
+}
+
+function resolvePreset(name: PresetName | undefined): Preset | undefined {
+  if (name === undefined) {
+    return undefined;
+  }
+  if (!Object.hasOwn(PRESET_MAP, name)) {
+    throw new InvalidOptionsError(
+      `Unknown preset "${name}". Valid presets are: ${Object.keys(
+        PRESET_MAP
+      ).join(', ')}`
+    );
+  }
+  return PRESET_MAP[name];
+}
+
+function resolveAuthenticatorSelection(
+  perCall: AuthenticatorSelectionCriteria | undefined,
+  preset: Preset | undefined,
+  serviceDefault: AuthenticatorSelectionCriteria | undefined
+): AuthenticatorSelectionCriteria | undefined {
+  const base = preset ? { ...preset.authenticatorSelection } : serviceDefault;
+  if (perCall === undefined) {
+    return base;
+  }
+  return Object.assign(base ?? {}, perCall);
+}
+
+function requireChallenge(
+  challenge: Base64URLString | BufferSource | undefined
+): ArrayBuffer {
+  if (!challenge) {
+    throw new InvalidOptionsError(
+      'A challenge is required. The server must generate it; ' +
+        'use registerRemote() or authenticateRemote() to fetch server options.'
+    );
+  }
+  return toBuffer(challenge, 'challenge');
+}
+
+function toUserId(
+  userId: Base64URLString | BufferSource | undefined,
+  username: string
+): ArrayBuffer {
+  if (userId) {
+    return toBuffer(userId, 'userId');
+  }
+  return copyToArrayBuffer(new TextEncoder().encode(username));
+}
+
+function toDescriptors(
+  credentials: PublicKeyCredentialDescriptor[] | Base64URLString[] | undefined,
+  field: string
+): PublicKeyCredentialDescriptor[] | undefined {
+  if (!credentials || credentials.length === 0) {
+    return undefined;
+  }
+  return credentials.map((credential) =>
+    typeof credential === 'string'
+      ? { type: 'public-key', id: toBuffer(credential, field) }
+      : credential
+  );
+}
+
+function toBuffer(
+  value: Base64URLString | BufferSource,
+  field: string
+): ArrayBuffer {
+  if (typeof value !== 'string') {
+    return copyToArrayBuffer(value);
+  }
+  try {
+    return decodeBase64url(value);
+  } catch (error) {
+    throw new InvalidOptionsError(
+      `${field} must be a base64url string or a BufferSource`,
+      error as Error
+    );
+  }
+}
+
+function copyAlgorithms(
+  algorithms: readonly PublicKeyCredentialParameters[]
+): PublicKeyCredentialParameters[] {
+  return algorithms.map((algorithm) => ({ ...algorithm }));
+}

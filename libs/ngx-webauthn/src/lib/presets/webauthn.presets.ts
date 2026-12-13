@@ -6,14 +6,20 @@
  */
 
 /**
+ * The default public key credential algorithms, in order of preference.
+ * This is the one definition of the library's default algorithm list.
+ */
+export const DEFAULT_PUB_KEY_CRED_PARAMS = [
+  { type: 'public-key', alg: -7 }, // ES256 (ECDSA w/ SHA-256)
+  { type: 'public-key', alg: -257 }, // RS256 (RSASSA-PKCS1-v1_5 w/ SHA-256)
+] as const satisfies readonly PublicKeyCredentialParameters[];
+
+/**
  * A shared configuration for common, strong, and widely-supported
  * public key credential algorithms.
  */
 export const COMMON_PUB_KEY_CRED_PARAMS = {
-  pubKeyCredParams: [
-    { type: 'public-key', alg: -7 }, // ES256 (ECDSA w/ SHA-256)
-    { type: 'public-key', alg: -257 }, // RS256 (RSASSA-PKCS1-v1_5 w/ SHA-256)
-  ],
+  pubKeyCredParams: DEFAULT_PUB_KEY_CRED_PARAMS,
 } as const;
 
 /**

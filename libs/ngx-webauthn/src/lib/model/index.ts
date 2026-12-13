@@ -15,28 +15,24 @@ export {
 
 // Operation configuration
 export type {
-  RegisterConfig,
   AuthenticateConfig,
-  PresetName,
-  EnhancedRelyingParty,
-  FlexibleUserId,
-  FlexibleChallenge,
-  FlexibleCredentialDescriptors,
-  RegisterInput,
   AuthenticateInput,
+  PresetName,
+  RegisterConfig,
+  RegisterInput,
 } from './operation-config';
 
 // Remote configuration
 export type {
-  RemoteRegistrationRequest,
   RemoteAuthenticationRequest,
+  RemoteRegistrationRequest,
 } from './remote-config';
 
 // Response interfaces (includes both raw and enhanced responses)
 export type {
-  WebAuthnRegistrationResult,
-  WebAuthnAuthenticationResult,
-  RegistrationResponse,
   AuthenticationResponse,
+  RegistrationResponse,
+  WebAuthnAuthenticationResult,
+  WebAuthnRegistrationResult,
   WebAuthnSupport,
 } from './response';

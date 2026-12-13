@@ -6,6 +6,7 @@
  */
 
 import { InjectionToken } from '@angular/core';
+import { DEFAULT_PUB_KEY_CRED_PARAMS } from '../presets/webauthn.presets';
 
 /**
  * Required relying party configuration
@@ -94,10 +95,9 @@ export interface WebAuthnConfig {
  */
 export const DEFAULT_WEBAUTHN_CONFIG: Omit<WebAuthnConfig, 'relyingParty'> = {
   defaultTimeout: 60000,
-  defaultAlgorithms: [
-    { type: 'public-key', alg: -7 }, // ES256 (ECDSA w/ SHA-256)
-    { type: 'public-key', alg: -257 }, // RS256 (RSASSA-PKCS1-v1_5 w/ SHA-256)
-  ],
+  defaultAlgorithms: DEFAULT_PUB_KEY_CRED_PARAMS.map((params) => ({
+    ...params,
+  })),
   enforceUserVerification: false,
   defaultAttestation: 'none',
   defaultAuthenticatorSelection: {

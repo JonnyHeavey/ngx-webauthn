@@ -12,32 +12,6 @@ import type { PresetName } from '../presets/webauthn.presets';
 export type { PresetName } from '../presets/webauthn.presets';
 
 /**
- * Relying party configuration using standard WebAuthn type
- * No duplication needed - uses PublicKeyCredentialRpEntity directly
- */
-export type EnhancedRelyingParty = PublicKeyCredentialRpEntity;
-
-/**
- * Flexible user identifier that can be a string or Uint8Array
- * Provides better DX while maintaining compatibility with WebAuthn standards
- */
-export type FlexibleUserId = string | Uint8Array;
-
-/**
- * Flexible challenge that can be a base64url string or Uint8Array
- * Provides better DX while maintaining compatibility with WebAuthn standards
- */
-export type FlexibleChallenge = string | Uint8Array;
-
-/**
- * Flexible credential descriptors that can be either full descriptors or just ID strings
- * Provides better DX for common use cases while maintaining full flexibility
- */
-export type FlexibleCredentialDescriptors =
-  | PublicKeyCredentialDescriptor[]
-  | string[];
-
-/**
  * Configuration for WebAuthn credential registration
  *
  * This interface extends standard WebAuthn types with preset support and enhanced UX.
@@ -79,28 +53,28 @@ export interface RegisterConfig
    * If not provided, will need to be set by the application or service
    * Uses standard PublicKeyCredentialRpEntity structure
    */
-  rp?: EnhancedRelyingParty;
+  rp?: PublicKeyCredentialRpEntity;
 
   /**
    * Challenge for the registration (required)
    * Must be provided by the server for security
-   * Can be either base64url string or Uint8Array for better DX
+   * A string is base64url; any other value is the raw bytes
    */
-  challenge: FlexibleChallenge;
+  challenge: Base64URLString | BufferSource;
 
   /**
    * Credentials to exclude from registration (optional override)
    * Can be an array of credential IDs (base64url strings) or full descriptors
    * Enhanced to accept simple string arrays for better DX
    */
-  excludeCredentials?: FlexibleCredentialDescriptors;
+  excludeCredentials?: PublicKeyCredentialDescriptor[] | Base64URLString[];
 
   /**
    * User ID override (optional)
    * If not provided, a user ID will be generated from the username
-   * Can be either base64url string or Uint8Array for better DX
+   * A string is base64url; any other value is the raw bytes
    */
-  userId?: FlexibleUserId;
+  userId?: Base64URLString | BufferSource;
 
   // All other properties (timeout, attestation, authenticatorSelection,
   // pubKeyCredParams, extensions) are inherited from the Partial<Pick<...>>
@@ -135,9 +109,9 @@ export interface AuthenticateConfig
   /**
    * Challenge for the authentication (required)
    * Must be provided by the server for security
-   * Can be either base64url string or Uint8Array for better DX
+   * A string is base64url; any other value is the raw bytes
    */
-  challenge: FlexibleChallenge;
+  challenge: Base64URLString | BufferSource;
 
   /**
    * Specific credentials to allow for authentication (optional override)
@@ -145,7 +119,7 @@ export interface AuthenticateConfig
    * If not provided, allows any credential (discoverable credential flow)
    * Enhanced to accept simple string arrays for better DX
    */
-  allowCredentials?: FlexibleCredentialDescriptors;
+  allowCredentials?: PublicKeyCredentialDescriptor[] | Base64URLString[];
 
   // All other properties (timeout, userVerification, extensions) are inherited
   // from the Partial<Pick<...>> This eliminates duplication while maintaining

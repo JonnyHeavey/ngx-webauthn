@@ -9,53 +9,51 @@
  * - Clean, developer-friendly response objects
  */
 
-import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
 import { Observable, from, throwError } from 'rxjs';
-import { map, catchError, switchMap, timeout } from 'rxjs/operators';
+import { catchError, map, switchMap, timeout } from 'rxjs/operators';
 
 import type {
-  WebAuthnSupport,
-  RegistrationResponse,
   AuthenticationResponse,
-  WebAuthnRegistrationResult,
+  RegistrationResponse,
   WebAuthnAuthenticationResult,
+  WebAuthnRegistrationResult,
+  WebAuthnSupport,
 } from '../model';
 
-import { RegisterInput, AuthenticateInput } from '../model';
+import { AuthenticateInput, RegisterInput } from '../model';
 import type {
-  RemoteRegistrationRequest,
   RemoteAuthenticationRequest,
+  RemoteRegistrationRequest,
 } from '../model/remote-config';
 
-import { isRegisterConfig, isAuthenticateConfig } from '../utils/type-guards';
+import { isAuthenticateConfig, isRegisterConfig } from '../utils/type-guards';
 
 import {
-  buildCreationOptionsFromConfig,
-  buildRequestOptionsFromConfig,
-  validateRegisterConfig,
-  validateAuthenticateConfig,
-} from '../utils/preset.utils';
+  buildAuthenticationOptions,
+  buildRegistrationOptions,
+} from '../options/options-builder';
 
+import type { RemoteErrorContext } from '../errors/webauthn.errors';
 import {
-  WebAuthnError,
-  WebAuthnErrorType,
-  UserCancelledError,
   AuthenticatorError,
   InvalidOptionsError,
-  UnsupportedOperationError,
+  InvalidRemoteOptionsError,
+  RemoteEndpointError,
   SecurityError,
   TimeoutError,
-  RemoteEndpointError,
-  InvalidRemoteOptionsError,
+  UnsupportedOperationError,
+  UserCancelledError,
+  WebAuthnError,
+  WebAuthnErrorType,
 } from '../errors/webauthn.errors';
-import type { RemoteErrorContext } from '../errors/webauthn.errors';
 
 import { WEBAUTHN_CONFIG } from '../model/service-config';
 
 // Import consolidated utility functions
+import { encodeBase64url } from '../ceremony/base64url';
 import {
-  arrayBufferToBase64url,
   getSupportedTransports,
   isJSONOptions,
   isPublicKeyCredential,
@@ -212,8 +210,7 @@ export class WebAuthnService {
 
       if (isRegisterConfig(input)) {
         // High-level config path: validate, resolve preset, build options
-        validateRegisterConfig(input);
-        creationOptions = buildCreationOptionsFromConfig(input, this.config);
+        creationOptions = buildRegistrationOptions(input, this.config);
       } else {
         // Direct options path: use provided options
         creationOptions = input;
@@ -302,8 +299,7 @@ export class WebAuthnService {
         | PublicKeyCredentialRequestOptionsJSON;
 
       if (isAuthenticateConfig(input)) {
-        validateAuthenticateConfig(input);
-        requestOptions = buildRequestOptionsFromConfig(input, this.config);
+        requestOptions = buildAuthenticationOptions(input, this.config);
       } else {
         requestOptions = input;
       }
@@ -572,7 +568,7 @@ export class WebAuthnService {
     const response = credential.response as AuthenticatorAttestationResponse;
 
     return {
-      credentialId: arrayBufferToBase64url(credential.rawId),
+      credentialId: encodeBase64url(credential.rawId),
       transports: (response.getTransports?.() ||
         []) as AuthenticatorTransport[],
     };
@@ -591,7 +587,7 @@ export class WebAuthnService {
     try {
       const publicKeyBuffer = response.getPublicKey?.();
       if (publicKeyBuffer) {
-        return arrayBufferToBase64url(publicKeyBuffer);
+        return encodeBase64url(publicKeyBuffer);
       }
     } catch {
       // Public key extraction failed - this is okay, not all algorithms are supported
@@ -620,9 +616,9 @@ export class WebAuthnService {
 
     return {
       credentialId,
-      publicKey: publicKey || arrayBufferToBase64url(new ArrayBuffer(0)), // Clean fallback
-      attestationObject: arrayBufferToBase64url(response.attestationObject),
-      clientDataJSON: arrayBufferToBase64url(response.clientDataJSON),
+      publicKey: publicKey || encodeBase64url(new ArrayBuffer(0)), // Clean fallback
+      attestationObject: encodeBase64url(response.attestationObject),
+      clientDataJSON: encodeBase64url(response.clientDataJSON),
       transports: (response.getTransports?.() ||
         []) as AuthenticatorTransport[],
     };
@@ -702,19 +698,19 @@ export class WebAuthnService {
     }
 
     const response = credential.response as AuthenticatorAssertionResponse;
-    const credentialId = arrayBufferToBase64url(credential.rawId);
+    const credentialId = encodeBase64url(credential.rawId);
 
     let userHandle: string | undefined;
     if (response.userHandle) {
-      userHandle = arrayBufferToBase64url(response.userHandle);
+      userHandle = encodeBase64url(response.userHandle);
     }
 
     // Create the complete raw response for advanced use cases
     const rawResponse: WebAuthnAuthenticationResult = {
       credentialId,
-      authenticatorData: arrayBufferToBase64url(response.authenticatorData),
-      clientDataJSON: arrayBufferToBase64url(response.clientDataJSON),
-      signature: arrayBufferToBase64url(response.signature),
+      authenticatorData: encodeBase64url(response.authenticatorData),
+      clientDataJSON: encodeBase64url(response.clientDataJSON),
+      signature: encodeBase64url(response.signature),
       userHandle,
     };
 
