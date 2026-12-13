@@ -4,8 +4,7 @@
     "rootDir": ".",
     "sourceMap": true,
     "declaration": false,
-    "moduleResolution": "node",
-    "emitDecoratorMetadata": true,
+    "moduleResolution": "bundler",
     "experimentalDecorators": true,
     "importHelpers": true,
     "target": "es2015",
@@ -13,15 +12,9 @@
     "lib": ["es2020", "dom"],
     "skipLibCheck": true,
     "skipDefaultLibCheck": true,
-    "baseUrl": ".",
     "paths": {
-      "ngx-webauthn": ["libs/ngx-webauthn/src/index.ts"]
-    },
-    "strict": false,
-    "noUncheckedSideEffectImports": false,
-    "types": ["*"],
-    "esModuleInterop": false,
-    "ignoreDeprecations": "6.0"
+      "ngx-webauthn": ["./libs/ngx-webauthn/src/index.ts"]
+    }
   },
   "exclude": ["node_modules", "tmp"]
 }

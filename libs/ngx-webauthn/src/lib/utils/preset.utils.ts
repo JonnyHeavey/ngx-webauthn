@@ -6,9 +6,9 @@
  * WebAuthn options ready for the browser API.
  */
 
-import { PRESET_MAP, type PresetName } from '../presets/webauthn.presets';
-import type { RegisterConfig, AuthenticateConfig } from '../model';
+import type { AuthenticateConfig, RegisterConfig } from '../model';
 import type { WebAuthnConfig } from '../model/service-config';
+import { PRESET_MAP, type PresetName } from '../presets/webauthn.presets';
 import { base64urlToArrayBuffer } from './webauthn.utils';
 
 /**
@@ -106,7 +106,8 @@ function processChallenge(challenge?: string | Uint8Array): Uint8Array {
       throw new Error(
         'Invalid challenge format. String challenges must be base64url encoded. ' +
           'Received challenge is not valid base64url: ' +
-          String(error)
+          String(error),
+        { cause: error }
       );
     }
   }
