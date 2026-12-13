@@ -1,6 +1,10 @@
 import { InvalidOptionsError } from '../errors/webauthn.errors';
 import type { AuthenticateConfig, RegisterConfig } from '../model';
-import type { WebAuthnConfig } from '../model/service-config';
+import {
+  DEFAULT_WEBAUTHN_CONFIG,
+  createWebAuthnConfig,
+  type WebAuthnConfig,
+} from '../model/service-config';
 import {
   buildAuthenticationOptions,
   buildRegistrationOptions,
@@ -173,6 +177,64 @@ describe('buildRegistrationOptions', () => {
         serviceConfig({ defaultAlgorithms: undefined })
       );
       expect(options.pubKeyCredParams).toEqual([ES256, RS256]);
+    });
+  });
+
+  describe('B2: a per-call authenticatorSelection does not change the shared defaults', () => {
+    const override: AuthenticatorSelectionCriteria = {
+      userVerification: 'required',
+      authenticatorAttachment: 'platform',
+    };
+
+    it('should return the service default on the next call without an override', () => {
+      const config = createWebAuthnConfig({ name: 'Test App' });
+
+      buildRegistrationOptions(
+        registerConfig({ authenticatorSelection: override }),
+        config
+      );
+      const next = buildRegistrationOptions(registerConfig(), config);
+
+      expect(next.authenticatorSelection).toEqual({
+        userVerification: 'preferred',
+      });
+    });
+
+    it('should leave the default config objects unchanged and frozen', () => {
+      const config = createWebAuthnConfig({ name: 'Test App' });
+
+      buildRegistrationOptions(
+        registerConfig({ authenticatorSelection: override }),
+        config
+      );
+
+      expect(config.defaultAuthenticatorSelection).toEqual({
+        userVerification: 'preferred',
+      });
+      expect(DEFAULT_WEBAUTHN_CONFIG.defaultAuthenticatorSelection).toEqual({
+        userVerification: 'preferred',
+      });
+      expect(Object.isFrozen(DEFAULT_WEBAUTHN_CONFIG)).toBe(true);
+      expect(
+        Object.isFrozen(DEFAULT_WEBAUTHN_CONFIG.defaultAuthenticatorSelection)
+      ).toBe(true);
+      expect(Object.isFrozen(DEFAULT_WEBAUTHN_CONFIG.defaultAlgorithms)).toBe(
+        true
+      );
+      expect(
+        DEFAULT_WEBAUTHN_CONFIG.defaultAlgorithms?.every(Object.isFrozen)
+      ).toBe(true);
+    });
+
+    it('should return options that do not share objects with the service config', () => {
+      const config = createWebAuthnConfig({ name: 'Test App' });
+
+      const options = buildRegistrationOptions(registerConfig(), config);
+
+      expect(options.authenticatorSelection).not.toBe(
+        config.defaultAuthenticatorSelection
+      );
+      expect(options.pubKeyCredParams).not.toBe(config.defaultAlgorithms);
     });
   });
 

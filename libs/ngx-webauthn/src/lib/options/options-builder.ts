@@ -124,11 +124,12 @@ function resolveAuthenticatorSelection(
   preset: Preset | undefined,
   serviceDefault: AuthenticatorSelectionCriteria | undefined
 ): AuthenticatorSelectionCriteria | undefined {
-  const base = preset ? { ...preset.authenticatorSelection } : serviceDefault;
-  if (perCall === undefined) {
-    return base;
+  const base = preset ? preset.authenticatorSelection : serviceDefault;
+  if (base === undefined && perCall === undefined) {
+    return undefined;
   }
-  return Object.assign(base ?? {}, perCall);
+  // A fresh object, so that no call writes into a preset or a default.
+  return { ...base, ...perCall };
 }
 
 function requireChallenge(

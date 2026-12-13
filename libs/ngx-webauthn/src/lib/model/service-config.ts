@@ -92,18 +92,22 @@ export interface WebAuthnConfig {
 /**
  * Default configuration for WebAuthn service
  * Note: relyingParty must be provided by the application
+ *
+ * Frozen, with every object inside it, because each config that
+ * `createWebAuthnConfig` builds shares these objects.
  */
-export const DEFAULT_WEBAUTHN_CONFIG: Omit<WebAuthnConfig, 'relyingParty'> = {
-  defaultTimeout: 60000,
-  defaultAlgorithms: DEFAULT_PUB_KEY_CRED_PARAMS.map((params) => ({
-    ...params,
-  })),
-  enforceUserVerification: false,
-  defaultAttestation: 'none',
-  defaultAuthenticatorSelection: {
-    userVerification: 'preferred',
-  },
-};
+export const DEFAULT_WEBAUTHN_CONFIG: Omit<WebAuthnConfig, 'relyingParty'> =
+  deepFreeze({
+    defaultTimeout: 60000,
+    defaultAlgorithms: DEFAULT_PUB_KEY_CRED_PARAMS.map((params) => ({
+      ...params,
+    })),
+    enforceUserVerification: false,
+    defaultAttestation: 'none',
+    defaultAuthenticatorSelection: {
+      userVerification: 'preferred',
+    },
+  });
 
 /**
  * Injection token for WebAuthn configuration
@@ -126,4 +130,14 @@ export function createWebAuthnConfig(
     ...DEFAULT_WEBAUTHN_CONFIG,
     ...overrides,
   };
+}
+
+function deepFreeze<T extends object>(value: T): T {
+  for (const nested of Object.values(value)) {
+    if (nested !== null && typeof nested === 'object') {
+      deepFreeze(nested);
+    }
+  }
+  Object.freeze(value);
+  return value;
 }
