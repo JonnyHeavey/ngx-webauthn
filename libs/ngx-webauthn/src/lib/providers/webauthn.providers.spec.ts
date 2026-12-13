@@ -2,17 +2,17 @@
  * Tests for WebAuthn Providers
  */
 
-import { TestBed } from '@angular/core/testing';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { provideWebAuthn } from './webauthn.providers';
-import { WebAuthnService } from '../services/webauthn.service';
+import { TestBed } from '@angular/core/testing';
 import {
+  DEFAULT_WEBAUTHN_CONFIG,
+  RelyingPartyConfig,
   WEBAUTHN_CONFIG,
   WebAuthnConfig,
-  RelyingPartyConfig,
-  DEFAULT_WEBAUTHN_CONFIG,
 } from '../model/service-config';
+import { WebAuthnService } from '../services/webauthn.service';
+import { provideWebAuthn } from './webauthn.providers';
 
 describe('WebAuthn Providers', () => {
   describe('provideWebAuthn', () => {
@@ -120,7 +120,7 @@ describe('WebAuthn Providers', () => {
       TestBed.configureTestingModule({
         providers: [
           ...provideWebAuthn(relyingParty, { defaultTimeout: 45000 }),
-          provideHttpClient(),
+          provideHttpClient(withXhr()),
           provideHttpClientTesting(),
         ],
       });
@@ -145,7 +145,7 @@ describe('WebAuthn Providers', () => {
       TestBed.configureTestingModule({
         providers: [
           ...provideWebAuthn(relyingParty),
-          provideHttpClient(),
+          provideHttpClient(withXhr()),
           provideHttpClientTesting(),
         ],
       });
@@ -157,7 +157,7 @@ describe('WebAuthn Providers', () => {
       TestBed.configureTestingModule({
         providers: [
           ...provideWebAuthn(relyingParty, { defaultTimeout: 60000 }),
-          provideHttpClient(),
+          provideHttpClient(withXhr()),
           provideHttpClientTesting(),
         ],
       });

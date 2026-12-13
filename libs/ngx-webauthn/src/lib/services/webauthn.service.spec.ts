@@ -1,28 +1,28 @@
+import { provideHttpClient, withXhr } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import {
-  provideHttpClientTesting,
-  HttpTestingController,
-} from '@angular/common/http/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { WebAuthnService } from './webauthn.service';
-import { RegisterConfig, AuthenticateConfig } from '../model';
-import {
-  WebAuthnError,
-  WebAuthnErrorType,
-  UnsupportedOperationError,
-  UserCancelledError,
   AuthenticatorError,
   InvalidOptionsError,
+  InvalidRemoteOptionsError,
+  RemoteEndpointError,
   SecurityError,
   TimeoutError,
-  RemoteEndpointError,
-  InvalidRemoteOptionsError,
+  UnsupportedOperationError,
+  UserCancelledError,
+  WebAuthnError,
+  WebAuthnErrorType,
 } from '../errors/webauthn.errors';
+import { AuthenticateConfig, RegisterConfig } from '../model';
 import {
   WEBAUTHN_CONFIG,
   createWebAuthnConfig,
   type WebAuthnConfig,
 } from '../model/service-config';
+import { WebAuthnService } from './webauthn.service';
 
 // Mock PublicKeyCredential class
 class MockPublicKeyCredential {
@@ -49,7 +49,7 @@ describe('WebAuthnService', () => {
           provide: WEBAUTHN_CONFIG,
           useValue: testConfig,
         },
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
       ],
     });
@@ -1061,7 +1061,7 @@ describe('WebAuthnService', () => {
                 provide: WEBAUTHN_CONFIG,
                 useValue: configWithRemote,
               },
-              provideHttpClient(),
+              provideHttpClient(withXhr()),
               provideHttpClientTesting(),
             ],
           });
@@ -1168,7 +1168,7 @@ describe('WebAuthnService', () => {
                 provide: WEBAUTHN_CONFIG,
                 useValue: testConfig, // Original config without remote endpoints
               },
-              provideHttpClient(),
+              provideHttpClient(withXhr()),
               provideHttpClientTesting(),
             ],
           });
@@ -1301,7 +1301,7 @@ describe('WebAuthnService', () => {
                 provide: WEBAUTHN_CONFIG,
                 useValue: configWithRemote,
               },
-              provideHttpClient(),
+              provideHttpClient(withXhr()),
               provideHttpClientTesting(),
             ],
           });
@@ -1407,7 +1407,7 @@ describe('WebAuthnService', () => {
                 provide: WEBAUTHN_CONFIG,
                 useValue: testConfig, // Original config without remote endpoints
               },
-              provideHttpClient(),
+              provideHttpClient(withXhr()),
               provideHttpClientTesting(),
             ],
           });
@@ -1502,7 +1502,7 @@ describe('WebAuthnService', () => {
             provide: WEBAUTHN_CONFIG,
             useValue: customConfig,
           },
-          provideHttpClient(),
+          provideHttpClient(withXhr()),
           provideHttpClientTesting(),
         ],
       });
@@ -1540,7 +1540,7 @@ describe('WebAuthnService', () => {
             provide: WEBAUTHN_CONFIG,
             useValue: customConfig,
           },
-          provideHttpClient(),
+          provideHttpClient(withXhr()),
           provideHttpClientTesting(),
         ],
       });
@@ -1576,7 +1576,7 @@ describe('WebAuthnService', () => {
             provide: WEBAUTHN_CONFIG,
             useValue: customConfig,
           },
-          provideHttpClient(),
+          provideHttpClient(withXhr()),
           provideHttpClientTesting(),
         ],
       });
@@ -1611,7 +1611,7 @@ describe('WebAuthnService', () => {
             provide: WEBAUTHN_CONFIG,
             useValue: customConfig,
           },
-          provideHttpClient(),
+          provideHttpClient(withXhr()),
           provideHttpClientTesting(),
         ],
       });
@@ -1650,7 +1650,7 @@ describe('WebAuthnService', () => {
             provide: WEBAUTHN_CONFIG,
             useValue: customConfig,
           },
-          provideHttpClient(),
+          provideHttpClient(withXhr()),
           provideHttpClientTesting(),
         ],
       });
@@ -1688,7 +1688,7 @@ describe('WebAuthnService', () => {
             provide: WEBAUTHN_CONFIG,
             useValue: testConfig,
           },
-          provideHttpClient(),
+          provideHttpClient(withXhr()),
           provideHttpClientTesting(),
         ],
       });
