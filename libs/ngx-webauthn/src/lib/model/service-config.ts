@@ -64,7 +64,14 @@ export interface WebAuthnConfig {
 
     /** HTTP request configuration */
     requestOptions?: {
-      /** Network timeout in milliseconds (separate from WebAuthn timeout) */
+      /**
+       * Network timeout in milliseconds for the options request, apart from
+       * the ceremony's timeout. A value of `0` is kept and passed to the RxJS
+       * `timeout` operator, so the request fails with `WebAuthnTimeoutError`
+       * at once.
+       *
+       * @default 10000
+       */
       timeout?: number;
     };
   };

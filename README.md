@@ -291,16 +291,16 @@ this.webAuthn.register(options).subscribe({
 
 `provideWebAuthn(config)` takes one object. Only `relyingParty` is required.
 
-| Field                                    | Default                             | Purpose                                                                     |
-| ---------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------- |
-| `relyingParty`                           | none, required                      | `{ name, id? }`, a `PublicKeyCredentialRpEntity`                            |
-| `defaultTimeout`                         | `60000`                             | Ceremony timeout in milliseconds                                            |
-| `defaultAlgorithms`                      | ES256, then RS256                   | `pubKeyCredParams` for registration                                         |
-| `defaultAttestation`                     | `'none'`                            | Attestation conveyance preference                                           |
-| `defaultAuthenticatorSelection`          | `{ userVerification: 'preferred' }` | Its `userVerification` is also the default for built authentication options |
-| `remoteEndpoints.registration`           | none                                | Absolute URL of the registration options endpoint                           |
-| `remoteEndpoints.authentication`         | none                                | Absolute URL of the authentication options endpoint                         |
-| `remoteEndpoints.requestOptions.timeout` | none                                | Network timeout for the options request, apart from the ceremony's          |
+| Field                                    | Default                             | Purpose                                                                                                           |
+| ---------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `relyingParty`                           | none, required                      | `{ name, id? }`, a `PublicKeyCredentialRpEntity`                                                                  |
+| `defaultTimeout`                         | `60000`                             | Ceremony timeout in milliseconds                                                                                  |
+| `defaultAlgorithms`                      | ES256, then RS256                   | `pubKeyCredParams` for registration                                                                               |
+| `defaultAttestation`                     | `'none'`                            | Attestation conveyance preference                                                                                 |
+| `defaultAuthenticatorSelection`          | `{ userVerification: 'preferred' }` | Its `userVerification` is also the default for built authentication options                                       |
+| `remoteEndpoints.registration`           | none                                | Absolute URL of the registration options endpoint                                                                 |
+| `remoteEndpoints.authentication`         | none                                | Absolute URL of the authentication options endpoint                                                               |
+| `remoteEndpoints.requestOptions.timeout` | `10000`                             | Network timeout in milliseconds for the options request, apart from the ceremony's; `0` fails the request at once |
 
 ## Demo
 
