@@ -317,33 +317,37 @@ See the [demo README](apps/demo/README.md) and the [backend README](apps/webauth
 
 2.0 changes the public API. Each row is one change.
 
-| 1.0.0                                               | 2.0                                                                                                |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `register(config)` with a preset config             | `register(service.buildRegistrationOptions(config))`                                               |
-| `authenticate(config)` with a preset config         | `authenticate(service.buildAuthenticationOptions(config))`                                         |
-| `RegistrationResponse`, `AuthenticationResponse`    | `RegistrationResponseJSON`, `AuthenticationResponseJSON`; send the whole object to the server      |
-| `credentialId` on the result                        | `id` on the result                                                                                 |
-| `rawResponse.*` on the result                       | `response.*` on the result                                                                         |
-| `RegisterConfig.userId` optional                    | Required                                                                                           |
-| `AuthenticateConfig.username`                       | Removed                                                                                            |
-| `enforceUserVerification`                           | Removed; set `defaultAuthenticatorSelection.userVerification`, and check the UV flag on the server |
-| `provideWebAuthn(relyingParty, config)`             | `provideWebAuthn({ relyingParty, ...config })`                                                     |
-| `RelyingPartyConfig`                                | Removed; `relyingParty` is a `PublicKeyCredentialRpEntity`                                         |
-| `UserCancelledError`                                | `CeremonyNotAllowedError`, which also covers a timeout and a policy block                          |
-| `TimeoutError`, `SecurityError`                     | `WebAuthnTimeoutError`, `WebAuthnSecurityError`                                                    |
-| `NetworkError`                                      | Removed                                                                                            |
-| `WebAuthnErrorType.USER_CANCELLED`, `NETWORK_ERROR` | Removed; `NOT_ALLOWED` and `ABORTED` added. The enum is now exported                               |
-| `error.originalError`                               | Deprecated; read `error.cause`                                                                     |
-| `WebAuthnSupport.supportedTransports`               | Removed; `isConditionalMediationAvailable` added                                                   |
-| The ceremony starts when the method is called       | The ceremony starts on subscribe; unsubscribing aborts it                                          |
-| Remote methods throw when the endpoint is missing   | They error on the Observable                                                                       |
-| Angular 21 or 22                                    | Angular 22                                                                                         |
+| 1.0.0                                                                      | 2.0                                                                                                                                                       |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `register(config)` with a preset config                                    | `register(service.buildRegistrationOptions(config))`                                                                                                      |
+| `authenticate(config)` with a preset config                                | `authenticate(service.buildAuthenticationOptions(config))`                                                                                                |
+| `RegistrationResponse`, `AuthenticationResponse`                           | `RegistrationResponseJSON`, `AuthenticationResponseJSON`; send the whole object to the server                                                             |
+| `credentialId` on the result                                               | `id` on the result                                                                                                                                        |
+| `rawResponse.*` on the result                                              | `response.*` on the result                                                                                                                                |
+| `RegisterConfig.userId` optional                                           | Required                                                                                                                                                  |
+| `AuthenticateConfig.username`                                              | Removed                                                                                                                                                   |
+| `enforceUserVerification`                                                  | Removed; set `defaultAuthenticatorSelection.userVerification`, and check the UV flag on the server                                                        |
+| `provideWebAuthn(relyingParty, config)` returns `Provider[]`               | `provideWebAuthn({ relyingParty, ...config })` returns `EnvironmentProviders`; it cannot go in a component's `providers` or be spread into a `Provider[]` |
+| `createWebAuthnConfig(relyingParty, overrides)`                            | `createWebAuthnConfig({ relyingParty, ...overrides })`, one config object                                                                                 |
+| `DEFAULT_WEBAUTHN_CONFIG` is a plain object with `enforceUserVerification` | Deeply frozen, without `enforceUserVerification`; code that changes it throws in strict mode                                                              |
+| `RelyingPartyConfig`                                                       | Removed; `relyingParty` is a `PublicKeyCredentialRpEntity`                                                                                                |
+| `UserCancelledError`                                                       | `CeremonyNotAllowedError`, which also covers a timeout and a policy block                                                                                 |
+| `TimeoutError`, `SecurityError`                                            | `WebAuthnTimeoutError`, `WebAuthnSecurityError`                                                                                                           |
+| `NetworkError`                                                             | Removed                                                                                                                                                   |
+| `WebAuthnErrorType.USER_CANCELLED`, `NETWORK_ERROR`                        | Removed; `NOT_ALLOWED` and `ABORTED` added. The enum is now exported                                                                                      |
+| `error.originalError`                                                      | Deprecated; read `error.cause`                                                                                                                            |
+| `WebAuthnSupport.supportedTransports`                                      | Removed; `isConditionalMediationAvailable` added                                                                                                          |
+| The ceremony starts when the method is called                              | The ceremony starts on subscribe; unsubscribing aborts it                                                                                                 |
+| Remote methods throw when the endpoint is missing                          | They error on the Observable                                                                                                                              |
+| Angular 21 or 22                                                           | Angular 22                                                                                                                                                |
 
-Three behaviours that changed without a type change:
+Five behaviours that changed without a type change:
 
 - The user handle is no longer the username. It is required, and the server makes it.
 - Built authentication options carry `rpId`, and a per-call `authenticatorSelection` no longer changes later calls.
 - `authenticateRemote` accepts options that name the `hybrid` transport, and any enum value the library has not seen.
+- With a preset, `defaultAuthenticatorSelection` from the service configuration now fills the fields the preset leaves unset.
+- `remoteEndpoints.requestOptions.timeout: 0` no longer means the 10-second default. The options request times out at once; leave the field out to get 10 seconds.
 
 ## Development
 
