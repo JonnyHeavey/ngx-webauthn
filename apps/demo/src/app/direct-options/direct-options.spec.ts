@@ -92,11 +92,11 @@ describe('DirectOptions', () => {
     expect(first).not.toBe(second);
   });
 
-  it('passes the stored base64url credential ids as they are, to exclude and to allow', async () => {
+  it('passes the stored base64url credential ids as they are, to allow, and to exclude for the same user', async () => {
     const { fixture, store } = render();
     store.saveCredential(
       { ...response, id: 'AbC-_9' },
-      { name: 'a', displayName: 'A' }
+      { name: 'direct-user', displayName: 'Direct User' }
     );
     await settle(fixture);
 
@@ -114,6 +114,42 @@ describe('DirectOptions', () => {
       'AbC-_9',
     ]);
     expect(authentication.rpId).toBe('rp.example.com');
+  });
+
+  it('excludes only the credentials stored under the username being registered', async () => {
+    const { fixture, store } = render();
+    store.saveCredential(
+      { ...response, id: 'other-user-cred' },
+      { name: 'demo-user', displayName: 'Demo User' }
+    );
+    store.saveCredential(
+      { ...response, id: 'same-user-cred' },
+      { name: 'direct-user', displayName: 'Direct User' }
+    );
+    await settle(fixture);
+
+    press(fixture, 'Register with Direct Options');
+
+    const registration = service.register.mock
+      .calls[0][0] as PublicKeyCredentialCreationOptionsJSON;
+    expect(registration.excludeCredentials?.map((c) => c.id)).toEqual([
+      'same-user-cred',
+    ]);
+  });
+
+  it('sends an empty exclude list when only other users hold credentials', async () => {
+    const { fixture, store } = render();
+    store.saveCredential(
+      { ...response, id: 'other-user-cred' },
+      { name: 'demo-user', displayName: 'Demo User' }
+    );
+    await settle(fixture);
+
+    press(fixture, 'Register with Direct Options');
+
+    const registration = service.register.mock
+      .calls[0][0] as PublicKeyCredentialCreationOptionsJSON;
+    expect(registration.excludeCredentials).toEqual([]);
   });
 
   it('saves the credential under the names of this form, not the preset form', async () => {

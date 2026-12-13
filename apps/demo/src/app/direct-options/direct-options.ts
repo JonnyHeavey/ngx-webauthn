@@ -51,6 +51,10 @@ export class DirectOptions {
 
     // The options in their JSON form: the ids are base64url text, which the
     // library parses. The ids of the stored credentials already are.
+    // The exclude list holds only this username's credentials: the user handle
+    // is random per registration and is not stored, so the username is what
+    // identifies "the same account" here. Excluding another user's credential
+    // would block registering this one on the same authenticator.
     // SECURITY: A real app takes its challenge from its server. This
     // simulation makes one in the browser, and nothing verifies the result.
     const customOptions: PublicKeyCredentialCreationOptionsJSON = {
@@ -72,10 +76,10 @@ export class DirectOptions {
         userVerification: this.directOptionsForm.userVerification,
         residentKey: this.directOptionsForm.residentKey,
       },
-      excludeCredentials: this.store.storedCredentials().map((cred) => ({
-        type: 'public-key',
-        id: cred.id,
-      })),
+      excludeCredentials: this.store
+        .storedCredentials()
+        .filter((cred) => cred.name === username)
+        .map((cred) => ({ type: 'public-key', id: cred.id })),
     };
 
     this.webAuthnService.register(customOptions).subscribe({
@@ -158,7 +162,7 @@ export class DirectOptions {
         residentKey: this.directOptionsForm.residentKey,
       },
       challenge: '[challenge made in the browser]',
-      excludeCredentials: '[existing-credentials]',
+      excludeCredentials: '[stored credentials of this username]',
     };
 
     return JSON.stringify(registrationOptions, null, 2);
