@@ -392,17 +392,6 @@ interface StoredCredential {
                 </mat-chip>
               </mat-chip-set>
             </div>
-            @if (support().supportedTransports.length > 0) {
-            <div class="transports">
-              <strong>Supported Transports:</strong>
-              <mat-chip-set>
-                @for (transport of support().supportedTransports; track
-                transport) {
-                <mat-chip>{{ transport }}</mat-chip>
-                }
-              </mat-chip-set>
-            </div>
-            }
           </div>
         </mat-card-content>
       </mat-card>
@@ -1654,7 +1643,7 @@ export class WebAuthnDemoComponent {
   support = signal<WebAuthnSupport>({
     isSupported: false,
     isPlatformAuthenticatorAvailable: false,
-    supportedTransports: [],
+    isConditionalMediationAvailable: false,
   });
 
   isRegistering = signal(false);

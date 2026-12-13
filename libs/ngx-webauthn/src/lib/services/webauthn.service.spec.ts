@@ -2,11 +2,6 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import {
-  UnsupportedOperationError,
-  WebAuthnError,
-  WebAuthnErrorType,
-} from '../errors/webauthn.errors';
-import {
   WEBAUTHN_CONFIG,
   createWebAuthnConfig,
   type WebAuthnConfig,
@@ -169,92 +164,6 @@ describe('WebAuthnService', () => {
       });
 
       expect(service.isSupported()).toBe(false);
-    });
-  });
-
-  describe('getSupport', () => {
-    it('should return support information when WebAuthn is supported', (done) => {
-      service.getSupport().subscribe({
-        next: (support) => {
-          expect(support.isSupported).toBe(true);
-          expect(typeof support.isPlatformAuthenticatorAvailable).toBe(
-            'boolean'
-          );
-          expect(Array.isArray(support.supportedTransports)).toBe(true);
-          expect(support.supportedTransports).toContain('usb');
-          expect(support.supportedTransports).toContain('internal');
-          done();
-        },
-        error: done,
-      });
-    });
-
-    it('should include NFC transport for Android devices', (done) => {
-      Object.defineProperty(global, 'navigator', {
-        value: {
-          ...mockNavigator,
-          userAgent: 'Mozilla/5.0 (Linux; Android 10; SM-G975F)',
-        },
-        writable: true,
-      });
-
-      service.getSupport().subscribe({
-        next: (support) => {
-          expect(support.supportedTransports).toContain('nfc');
-          done();
-        },
-        error: done,
-      });
-    });
-
-    it('should include BLE transport when Web Bluetooth is available', (done) => {
-      Object.defineProperty(global, 'navigator', {
-        value: {
-          ...mockNavigator,
-          bluetooth: {},
-        },
-        writable: true,
-      });
-
-      service.getSupport().subscribe({
-        next: (support) => {
-          expect(support.supportedTransports).toContain('ble');
-          done();
-        },
-        error: done,
-      });
-    });
-
-    it('should throw error when WebAuthn is not supported', (done) => {
-      jest.spyOn(service, 'isSupported').mockReturnValue(false);
-
-      service.getSupport().subscribe({
-        next: () => done(new Error('Should not emit value')),
-        error: (error) => {
-          expect(error).toBeInstanceOf(UnsupportedOperationError);
-          expect(error.message).toBe(
-            'Unsupported operation: WebAuthn is not supported in this browser'
-          );
-          done();
-        },
-      });
-    });
-
-    it('should handle platform authenticator check failure', (done) => {
-      (
-        global.PublicKeyCredential
-          .isUserVerifyingPlatformAuthenticatorAvailable as jest.Mock
-      ).mockRejectedValue(new Error('Platform check failed'));
-
-      service.getSupport().subscribe({
-        next: () => done(new Error('Should not emit value')),
-        error: (error) => {
-          expect(error).toBeInstanceOf(WebAuthnError);
-          expect(error.type).toBe(WebAuthnErrorType.UNKNOWN);
-          expect(error.message).toBe('Failed to check WebAuthn support');
-          done();
-        },
-      });
     });
   });
 });

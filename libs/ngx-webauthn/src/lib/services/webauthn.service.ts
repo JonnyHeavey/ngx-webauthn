@@ -15,10 +15,9 @@ import {
   Observable,
   TimeoutError as RxTimeoutError,
   defer,
-  from,
   throwError,
 } from 'rxjs';
-import { catchError, map, switchMap, timeout } from 'rxjs/operators';
+import { catchError, finalize, map, switchMap, timeout } from 'rxjs/operators';
 
 import type {
   AuthenticateCeremonyOptions,
@@ -54,7 +53,8 @@ import {
   toRegistrationJSON,
 } from '../ceremony/credential-json';
 import {
-  getSupportedTransports,
+  isConditionalMediationAvailable,
+  isPlatformAuthenticatorAvailable,
   isWebAuthnSupported,
 } from '../support/support';
 
@@ -110,6 +110,9 @@ export class WebAuthnService {
   private readonly config = inject(WEBAUTHN_CONFIG);
   private readonly http = inject(HttpClient);
 
+  /** The controller of the pending passkey autofill request, if there is one. */
+  private pendingConditional: AbortController | undefined;
+
   /**
    * Checks if WebAuthn is supported in the current browser environment.
    *
@@ -128,44 +131,54 @@ export class WebAuthnService {
   }
 
   /**
-   * Gets detailed WebAuthn support information for the current browser.
-   * Provides information about available authenticator types and capabilities.
+   * Gets what the current browser offers: the base API, a user-verifying
+   * platform authenticator, and passkey autofill (conditional mediation).
+   * Test `isConditionalMediationAvailable` before calling `authenticate` with
+   * `mediation: 'conditional'`.
    *
-   * @returns Observable containing WebAuthn support details
+   * @returns Cold Observable of the support readout. It errors with
+   * `UnsupportedOperationError` where WebAuthn is missing, and with a
+   * `WebAuthnError` of type `UNKNOWN` when a browser check fails.
    * @example
    * ```typescript
    * this.webAuthnService.getSupport().subscribe(support => {
-   *   console.log('Platform authenticator:', support.platformAuthenticator);
-   *   console.log('Cross-platform authenticator:', support.crossPlatformAuthenticator);
+   *   if (support.isConditionalMediationAvailable) {
+   *     // Start an autofill request
+   *   }
    * });
    * ```
    */
   getSupport(): Observable<WebAuthnSupport> {
-    if (!this.isSupported()) {
-      return throwError(
-        () =>
-          new UnsupportedOperationError(
-            'WebAuthn is not supported in this browser'
-          )
-      );
-    }
-
-    return from(
-      PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
-    ).pipe(
-      map((isPlatformAvailable) => ({
-        isSupported: true,
-        isPlatformAuthenticatorAvailable: isPlatformAvailable,
-        supportedTransports: getSupportedTransports(),
-      })),
-      catchError((error) =>
-        throwError(
+    return defer(() => {
+      if (!this.isSupported()) {
+        return throwError(
           () =>
-            new WebAuthnError(
-              WebAuthnErrorType.UNKNOWN,
-              'Failed to check WebAuthn support',
-              error
+            new UnsupportedOperationError(
+              'WebAuthn is not supported in this browser'
             )
+        );
+      }
+
+      return Promise.all([
+        isPlatformAuthenticatorAvailable(),
+        isConditionalMediationAvailable(),
+      ]).then(
+        ([isPlatformAvailable, isConditionalAvailable]): WebAuthnSupport => ({
+          isSupported: true,
+          isPlatformAuthenticatorAvailable: isPlatformAvailable,
+          isConditionalMediationAvailable: isConditionalAvailable,
+        })
+      );
+    }).pipe(
+      catchError((error) =>
+        throwError(() =>
+          error instanceof WebAuthnError
+            ? error
+            : new WebAuthnError(
+                WebAuthnErrorType.UNKNOWN,
+                'Failed to check WebAuthn support',
+                error
+              )
         )
       )
     );
@@ -298,6 +311,8 @@ export class WebAuthnService {
         );
       }
 
+      this.abortPendingConditional();
+
       return createCredential(publicKey, ceremony?.signal).pipe(
         map(toRegistrationJSON),
         catchError((error) =>
@@ -318,7 +333,11 @@ export class WebAuthnService {
    * options with `buildAuthenticationOptions`.
    *
    * @param options Native or JSON request options
-   * @param ceremony Optional `signal` that aborts the ceremony
+   * @param ceremony Optional `signal` that aborts the ceremony, and `mediation`;
+   * `'conditional'` starts a passkey autofill request that stays pending until a
+   * user picks a passkey. Starting any other ceremony aborts a pending autofill
+   * request, which errors with `CeremonyAbortedError`; ignore that error on the
+   * autofill subscription. Test `getSupport()` first.
    * @returns Cold Observable of the standard `AuthenticationResponseJSON`, ready to
    * send to your server. The ceremony starts on subscribe; unsubscribing aborts it.
    * A caller's aborted `signal` errors with `CeremonyAbortedError`.
@@ -377,9 +396,32 @@ export class WebAuthnService {
         );
       }
 
-      return getCredential(publicKey, ceremony?.signal).pipe(
+      this.abortPendingConditional();
+
+      const mediation = ceremony?.mediation;
+      if (mediation !== 'conditional') {
+        return getCredential(publicKey, ceremony?.signal, mediation).pipe(
+          map(toAuthenticationJSON),
+          catchError((error) => throwError(() => toWebAuthnError(error, 'get')))
+        );
+      }
+
+      // An autofill request stays pending for the life of the page, so the
+      // service keeps its controller to abort it when another ceremony starts.
+      const controller = new AbortController();
+      this.pendingConditional = controller;
+      const signal = ceremony?.signal
+        ? AbortSignal.any([controller.signal, ceremony.signal])
+        : controller.signal;
+
+      return getCredential(publicKey, signal, mediation).pipe(
         map(toAuthenticationJSON),
-        catchError((error) => throwError(() => toWebAuthnError(error, 'get')))
+        catchError((error) => throwError(() => toWebAuthnError(error, 'get'))),
+        finalize(() => {
+          if (this.pendingConditional === controller) {
+            this.pendingConditional = undefined;
+          }
+        })
       );
     });
   }
@@ -461,7 +503,7 @@ export class WebAuthnService {
    * standard WebAuthn authentication flow.
    *
    * @param request Optional data to send to server (defaults to empty object)
-   * @param ceremony Optional `signal` that reaches the ceremony
+   * @param ceremony Optional `signal` and `mediation`, as for `authenticate`
    * @template T Type constraint for the request payload
    * @returns Observable containing the authentication response. Every failure
    * arrives as an error on the Observable; the call itself does not throw.
@@ -513,6 +555,18 @@ export class WebAuthnService {
         )
       )
     );
+  }
+
+  /**
+   * Aborts the pending passkey autofill request, which errors with
+   * `CeremonyAbortedError`. The field is cleared first, so the aborted
+   * request's own cleanup leaves a newer controller alone.
+   * @private
+   */
+  private abortPendingConditional(): void {
+    const pending = this.pendingConditional;
+    this.pendingConditional = undefined;
+    pending?.abort();
   }
 
   /**

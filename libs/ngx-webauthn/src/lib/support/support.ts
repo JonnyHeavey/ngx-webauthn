@@ -19,37 +19,22 @@ export function isWebAuthnSupported(): boolean {
 }
 
 /**
- * Gets supported authenticator transports for this platform.
+ * Asks the browser whether a user-verifying platform authenticator is
+ * available. A rejection of the browser's check reaches the caller.
  */
-export function getSupportedTransports(): AuthenticatorTransport[] {
-  const transports: AuthenticatorTransport[] = ['usb', 'internal'];
+export function isPlatformAuthenticatorAvailable(): Promise<boolean> {
+  return window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+}
 
-  // NFC on Android devices
-  if (
-    typeof navigator !== 'undefined' &&
-    /Android/i.test(navigator.userAgent)
-  ) {
-    transports.push('nfc');
+/**
+ * Asks the browser whether it can offer passkeys in autofill. Browsers
+ * without the static method have no conditional mediation, so the answer is
+ * `false` for them.
+ */
+export async function isConditionalMediationAvailable(): Promise<boolean> {
+  const credential = window.PublicKeyCredential;
+  if (typeof credential.isConditionalMediationAvailable !== 'function') {
+    return false;
   }
-
-  // BLE where the browser has Web Bluetooth
-  if (
-    typeof navigator !== 'undefined' &&
-    (navigator as Navigator & { bluetooth?: unknown }).bluetooth
-  ) {
-    transports.push('ble');
-  }
-
-  // Hybrid where the browser can offer passkeys in autofill. This is a
-  // browser capability, not a hardware transport.
-  if (
-    typeof window !== 'undefined' &&
-    window.PublicKeyCredential &&
-    typeof window.PublicKeyCredential.isConditionalMediationAvailable ===
-      'function'
-  ) {
-    transports.push('hybrid');
-  }
-
-  return transports;
+  return credential.isConditionalMediationAvailable();
 }

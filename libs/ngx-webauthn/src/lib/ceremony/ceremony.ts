@@ -42,17 +42,24 @@ export function createCredential(
  *
  * @param publicKey Native request options
  * @param signal The caller's abort signal (optional)
+ * @param mediation The browser's credential mediation, e.g. `'conditional'`
+ * for passkey autofill (optional; left out of the request when not given)
  * @returns Observable of the credential; it errors with `AuthenticatorError`
  * when the browser returns no public key credential
  */
 export function getCredential(
   publicKey: PublicKeyCredentialRequestOptions,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  mediation?: CredentialMediationRequirement
 ): Observable<PublicKeyCredential> {
   return runCeremony(
     'get',
     (abortSignal) =>
-      navigator.credentials.get({ publicKey, signal: abortSignal }),
+      navigator.credentials.get({
+        publicKey,
+        signal: abortSignal,
+        ...(mediation !== undefined && { mediation }),
+      }),
     signal
   );
 }

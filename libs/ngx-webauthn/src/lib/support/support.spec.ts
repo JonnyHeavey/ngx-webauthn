@@ -1,5 +1,9 @@
 import { useFakeCredentials } from '../../testing/fake-credentials';
-import { getSupportedTransports, isWebAuthnSupported } from './support';
+import {
+  isConditionalMediationAvailable,
+  isPlatformAuthenticatorAvailable,
+  isWebAuthnSupported,
+} from './support';
 
 describe('isWebAuthnSupported', () => {
   const fake = useFakeCredentials();
@@ -40,49 +44,38 @@ describe('isWebAuthnSupported', () => {
   });
 });
 
-describe('getSupportedTransports', () => {
-  useFakeCredentials();
+describe('isPlatformAuthenticatorAvailable', () => {
+  const fake = useFakeCredentials();
 
-  it('always lists usb and internal', () => {
-    expect(getSupportedTransports()).toEqual(
-      expect.arrayContaining(['usb', 'internal'])
+  it('is what the browser answers', async () => {
+    fake.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable?.mockResolvedValue(
+      false
     );
+
+    await expect(isPlatformAuthenticatorAvailable()).resolves.toBe(false);
   });
+});
 
-  it('adds nfc on Android', () => {
-    const userAgent = jest
-      .spyOn(navigator, 'userAgent', 'get')
-      .mockReturnValue('Mozilla/5.0 (Linux; Android 10; SM-G975F)');
+describe('isConditionalMediationAvailable', () => {
+  const fake = useFakeCredentials();
 
-    try {
-      expect(getSupportedTransports()).toContain('nfc');
-    } finally {
-      userAgent.mockRestore();
-    }
-  });
-
-  it('adds ble where the browser has Web Bluetooth', () => {
-    Object.defineProperty(navigator, 'bluetooth', {
-      value: {},
-      configurable: true,
-    });
-
-    try {
-      expect(getSupportedTransports()).toContain('ble');
-    } finally {
-      Reflect.deleteProperty(navigator, 'bluetooth');
-    }
-  });
-
-  it('adds hybrid where conditional mediation can be asked about', () => {
-    (window.PublicKeyCredential as unknown as Record<string, unknown>)[
+  it('is what the browser answers when the static method is present', async () => {
+    (fake.PublicKeyCredential as Record<string, unknown>)[
       'isConditionalMediationAvailable'
-    ] = jest.fn();
+    ] = jest.fn(async () => true);
 
-    expect(getSupportedTransports()).toContain('hybrid');
+    await expect(isConditionalMediationAvailable()).resolves.toBe(true);
   });
 
-  it('leaves out nfc, ble and hybrid elsewhere', () => {
-    expect(getSupportedTransports()).toEqual(['usb', 'internal']);
+  it('is false when the browser answers false', async () => {
+    (fake.PublicKeyCredential as Record<string, unknown>)[
+      'isConditionalMediationAvailable'
+    ] = jest.fn(async () => false);
+
+    await expect(isConditionalMediationAvailable()).resolves.toBe(false);
+  });
+
+  it('is false when the static method is absent', async () => {
+    await expect(isConditionalMediationAvailable()).resolves.toBe(false);
   });
 });

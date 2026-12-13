@@ -210,4 +210,24 @@ describe('ceremony', () => {
       expect(errors).toEqual([]);
     });
   });
+
+  describe('getCredential mediation', () => {
+    it('passes mediation to get()', async () => {
+      await firstValueFrom(
+        getCredential(requestOptions, undefined, 'conditional')
+      );
+
+      expect(fake.get).toHaveBeenCalledWith({
+        publicKey: requestOptions,
+        signal: expect.any(AbortSignal),
+        mediation: 'conditional',
+      });
+    });
+
+    it('leaves mediation out of the request when none is given', async () => {
+      await firstValueFrom(getCredential(requestOptions));
+
+      expect(fake.get.mock.calls[0][0]).not.toHaveProperty('mediation');
+    });
+  });
 });

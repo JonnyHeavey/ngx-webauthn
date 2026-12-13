@@ -130,10 +130,10 @@ export type RegisterCeremonyOptions = Pick<CredentialCreationOptions, 'signal'>;
 
 /**
  * The second argument of `authenticate` and `authenticateRemote`: the browser's
- * own `CredentialRequestOptions` field for cancelling the ceremony. Passkey
- * autofill adds `mediation` in a later release step.
+ * own `CredentialRequestOptions` fields for cancelling the ceremony (`signal`)
+ * and for passkey autofill (`mediation: 'conditional'`).
  */
 export type AuthenticateCeremonyOptions = Pick<
   CredentialRequestOptions,
-  'signal'
+  'mediation' | 'signal'
 >;
