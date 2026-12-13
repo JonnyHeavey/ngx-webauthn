@@ -8,6 +8,4 @@ import { DemoShell } from './demo-shell/demo-shell';
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
-export class App {
-  protected title = 'WebAuthn Demo';
-}
+export class App {}

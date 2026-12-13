@@ -7,12 +7,10 @@ import {
 } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
-  AuthenticatorError,
   CeremonyNotAllowedError,
   InvalidRemoteOptionsError,
   PresetName,
   RemoteEndpointError,
-  UnsupportedOperationError,
   WebAuthnError,
   WebAuthnService,
   WebAuthnSupport,
@@ -271,11 +269,7 @@ export class DemoStore {
     } else if (error instanceof CeremonyNotAllowedError) {
       errorMessage = 'The browser did not allow the operation';
       duration = 3000;
-    } else if (
-      error instanceof AuthenticatorError ||
-      error instanceof UnsupportedOperationError ||
-      error instanceof WebAuthnError
-    ) {
+    } else if (error instanceof WebAuthnError) {
       errorMessage += `: ${error.message}`;
     } else if (detail) {
       errorMessage += `: ${detail}`;
