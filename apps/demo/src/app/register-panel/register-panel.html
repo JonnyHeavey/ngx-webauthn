@@ -50,7 +50,7 @@
     </div>
 
     @if (store.lastRegistrationResult(); as result) {
-    <app-result-view title="Registration Successful" [value]="result" />
+    <app-result-view [title]="resultTitle()" [value]="result" />
     }
   </mat-card-content>
 </mat-card>

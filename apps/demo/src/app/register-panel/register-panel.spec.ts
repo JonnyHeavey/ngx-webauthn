@@ -1,0 +1,146 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { WebAuthnService } from 'ngx-webauthn';
+import { of, Subject } from 'rxjs';
+import { BackendClient } from '../state/backend-client';
+import { DemoStore } from '../state/demo.store';
+import { RegisterPanel } from './register-panel';
+
+const response = {
+  id: 'cred-1',
+  rawId: 'cred-1',
+  type: 'public-key',
+  clientExtensionResults: {},
+  response: {
+    clientDataJSON: '',
+    attestationObject: '',
+    transports: ['internal'],
+  },
+} as RegistrationResponseJSON;
+
+async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
+  fixture.detectChanges();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  fixture.detectChanges();
+}
+
+describe('RegisterPanel', () => {
+  let service: { registerRemote: jest.Mock; register: jest.Mock };
+  let backend: { health: jest.Mock; verifyRegistration: jest.Mock };
+  let snackBar: { open: jest.Mock };
+
+  function render() {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: WebAuthnService,
+          useValue: {
+            ...service,
+            buildRegistrationOptions: jest.fn().mockReturnValue({}),
+            getSupport: () => of({ isSupported: true }),
+          },
+        },
+        { provide: BackendClient, useValue: backend },
+        { provide: MatSnackBar, useValue: snackBar },
+      ],
+    });
+    const fixture = TestBed.createComponent(RegisterPanel);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    const click = async () => {
+      element.querySelector<HTMLButtonElement>('button')?.click();
+      await settle(fixture);
+    };
+    return { fixture, element, click, store: TestBed.inject(DemoStore) };
+  }
+
+  const successShown = () =>
+    snackBar.open.mock.calls.some(([, , config]) =>
+      config?.panelClass?.includes('success-snackbar')
+    );
+
+  beforeEach(() => {
+    localStorage.clear();
+    service = {
+      registerRemote: jest.fn().mockReturnValue(of(response)),
+      register: jest.fn().mockReturnValue(of(response)),
+    };
+    backend = {
+      health: jest.fn().mockResolvedValue({ status: 'ok' }),
+      verifyRegistration: jest.fn().mockResolvedValue({ verified: true }),
+    };
+    snackBar = { open: jest.fn() };
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+
+  it('in backend mode shows the verified title and saves the credential after the backend verifies', async () => {
+    const { element, click, store } = render();
+    store.toggleMode();
+    store.registrationForm.username = 'bob';
+
+    await click();
+
+    expect(element.textContent).toContain(
+      'Registration verified by the backend for bob'
+    );
+    expect(store.verifiedRegistration()).toEqual({ username: 'bob' });
+    expect(store.storedCredentials().map((c) => c.id)).toEqual(['cred-1']);
+    expect(successShown()).toBe(true);
+  });
+
+  it('in backend mode shows the rejection, and no result, credential or success message, when the backend rejects', async () => {
+    backend.verifyRegistration.mockResolvedValue({
+      verified: false,
+      error: 'Unknown, expired or already used challenge',
+    });
+    const { element, click, store } = render();
+    store.toggleMode();
+
+    await click();
+
+    expect(element.querySelector('app-result-view')).toBeNull();
+    expect(store.verifiedRegistration()).toBeNull();
+    expect(store.storedCredentials()).toEqual([]);
+    expect(successShown()).toBe(false);
+    expect(snackBar.open).toHaveBeenCalledWith(
+      'Registration rejected by the backend: Unknown, expired or already used challenge',
+      'Close',
+      expect.anything()
+    );
+  });
+
+  it('in backend mode shows the pending state on the button until the verification ends', async () => {
+    const ceremony = new Subject<RegistrationResponseJSON>();
+    service.registerRemote.mockReturnValue(ceremony);
+    const { fixture, element, click, store } = render();
+    store.toggleMode();
+
+    await click();
+
+    const button = element.querySelector('button');
+    expect(button?.disabled).toBe(true);
+    expect(button?.textContent).toContain('Registering...');
+
+    ceremony.next(response);
+    ceremony.complete();
+    await settle(fixture);
+
+    expect(element.querySelector('button')?.disabled).toBe(false);
+    expect(element.querySelector('button')?.textContent).not.toContain(
+      'Registering...'
+    );
+  });
+
+  it('in local simulation names the result as not verified and sets no verified state', async () => {
+    const { element, click, store } = render();
+
+    await click();
+
+    expect(element.textContent).toContain('local simulation, not verified');
+    expect(element.textContent).not.toContain('verified by the backend');
+    expect(store.verifiedRegistration()).toBeNull();
+    expect(backend.verifyRegistration).not.toHaveBeenCalled();
+    expect(service.registerRemote).not.toHaveBeenCalled();
+    expect(store.storedCredentials().map((c) => c.id)).toEqual(['cred-1']);
+  });
+});

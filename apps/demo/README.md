@@ -1,129 +1,46 @@
-# WebAuthn Demo App
+# ngx-webauthn demo
 
-This demo application showcases the `ngx-webauthn` library functionality with a comprehensive Angular Material interface.
+An Angular Material app that calls the `ngx-webauthn` library. It runs in two modes, and the page says which one is active.
 
-## Features
+## Modes
 
-- **Browser Support Detection**: Shows WebAuthn and platform authenticator availability
-- **Registration**: Create new WebAuthn credentials with customizable options
-- **Authentication**: Authenticate using existing credentials (specific or any available)
-- **Credential Management**: View and manage stored credentials
-- **Real-time Feedback**: Loading states, success/error messages, and detailed results
+**Local simulation** is the default, and the only mode on a host other than localhost, such as GitHub Pages. The browser makes the challenge and calls the authenticator, and nothing checks the response. The demo shows no "verified" state in this mode. A real app must not do this: its server must make each challenge, accept it once and verify the response (WebAuthn Level 3, section 13.4.3).
 
-## How to Use
+**Backend mode** is offered on localhost. The demo asks the demo backend (`apps/webauthn-backend`, at `http://localhost:3001`) for the options, runs the ceremony, and posts the response back. The demo shows success, and the username the backend names on sign-in, only after the backend verifies the signature, challenge, origin and relying party id. A rejection shows the backend's reason and no success message. The backend keeps its credentials in memory, so a restart clears them.
 
-### 1. Check Browser Support
+In backend mode the demo checks `GET /api/health` on entry and every 30 seconds, and stops when you leave the mode. Local simulation makes no health requests.
 
-The app automatically detects and displays:
+## Run it
 
-- WebAuthn API support
-- Platform authenticator availability
-- Supported transport methods
+```bash
+# Local simulation only
+npx nx serve demo
 
-### 2. Register a Credential
+# Backend mode: start the backend in a second terminal first
+npm run backend:start
+```
 
-1. Go to the "Registration" tab
-2. Fill in the form (username and display name)
-3. Click "Register Credential"
-4. Follow your browser/device prompts to create the credential
-5. View the registration result with credential details
+Open `http://localhost:4200`. The backend accepts that origin by default, and the demo's relying party id on localhost is `localhost`. WebAuthn needs a secure context, which `localhost` counts as.
 
-**Note**: The relying party information is configured at the application level in `app.config.ts` for security reasons.
+## What the tabs do
 
-### 3. Authenticate
+- **Preset Registration:** registers a credential under the username and display name you enter, with the `passkey` preset. In local simulation the demo builds the options with `buildRegistrationOptions` and a random user handle. In backend mode it calls `registerRemote`. The button shows a pending state while the ceremony and the verification run.
+- **Preset Authentication:** signs in with one stored credential, or with any. Local simulation uses `buildAuthenticationOptions`; backend mode calls `authenticateRemote`.
+- **Manage Credentials:** lists the credentials stored in the browser's `localStorage`, and removes one or all of them. This list is the demo's own record of what it registered; it is not read from the authenticator.
+- **Direct Options:** registers and signs in with options you write in their JSON form, with base64url ids. The relying party comes from the application config (`app.config.ts`), the user handle is random, and the stored credential ids are passed as they are. These calls always run in local simulation, whatever the mode. The credential is stored under the username and display name of this tab.
 
-1. Go to the "Authentication" tab
-2. Choose from available credentials or use "Authenticate with Any Credential"
-3. Follow your browser/device prompts to authenticate
-4. View the authentication result
-
-### 4. Manage Credentials
-
-1. Go to the "Manage Credentials" tab
-2. View all stored credentials with details
-3. Remove individual credentials or clear all
-
-## Technical Details
-
-- **Storage**: Credentials are stored in localStorage for demo purposes
-- **Security**: Uses proper WebAuthn challenge generation and validation
-- **Configuration**: Relying party information is configured at application level for security
-- **Error Handling**: Comprehensive error messages for different failure scenarios
-- **Responsive**: Works on desktop and mobile devices
-- **Material Design**: Clean, modern UI using Angular Material
+The browser support card shows whether WebAuthn and a platform authenticator are available. The result of the last ceremony is shown as JSON, titled "verified by the backend" only when the backend verified it.
 
 ## Requirements
 
-- Modern browser with WebAuthn support
-- HTTPS (required for WebAuthn API)
-- Authenticator device (built-in or external)
-
-## Enhanced Features
-
-### Dual-Mode Operation
-
-The demo now supports two modes of operation:
-
-#### Mock Mode
-
-- Uses client-side generated challenges
-- No backend service required
-- Perfect for quick demonstrations
-
-#### Remote Mode
-
-- Uses server-generated challenges from the WebAuthn backend
-- Requires backend service running on `http://localhost:3001`
-- Provides realistic production-like experience
-- Only available on localhost for security
-
-### Backend Integration
-
-When using remote mode, the demo integrates with a Node.js WebAuthn backend service that:
-
-- Generates cryptographically secure 32-byte challenges
-- Stores credentials in memory
-- Verifies registration and authentication responses
-- Provides real-time health monitoring
-
-### UI Enhancements
-
-- **Backend Connection Status**: Shows real-time connection to backend
-- **Mode Toggle**: Switch between mock and remote modes
-- **Server Challenge Display**: View server-generated challenges
-- **Enhanced Error Handling**: Clear error messages for network issues
-
-### Usage
-
-1. Start the backend service:
-
-   ```bash
-   npm run backend:start
-   ```
-
-2. Start the demo:
-
-   ```bash
-   npx nx serve demo --port=4201
-   ```
-
-3. Open `http://localhost:4201` in your browser
-
-4. Enable "Use Remote Backend" to use server-generated challenges
-
-### Testing
-
-See the comprehensive test report at [`../../WEBAUTHN-INTEGRATION-TEST-REPORT.md`](../../WEBAUTHN-INTEGRATION-TEST-REPORT.md)
+- A browser with WebAuthn.
+- A secure context: HTTPS, or `localhost`.
+- An authenticator, built in or external.
 
 ## Development
 
 ```bash
-# Start the demo app
-npx nx serve demo
-
-# Build the library
-npx nx build ngx-webauthn
-
-# Run tests
-npx nx test ngx-webauthn
+npx nx serve demo      # serve the demo
+npx nx test demo       # run the DemoStore tests
+npx nx build demo      # production build
 ```

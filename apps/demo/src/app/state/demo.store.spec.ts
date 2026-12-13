@@ -6,6 +6,7 @@ import { BackendClient } from './backend-client';
 import { DemoStore, StoredCredential } from './demo.store';
 
 const CREDENTIALS_KEY = 'webauthn-demo-credentials';
+const names = { name: 'user', displayName: 'User' };
 
 function registrationResponse(
   id: string,
@@ -25,7 +26,11 @@ function registrationResponse(
 }
 
 describe('DemoStore', () => {
-  let backend: { health: jest.Mock; verifyRegistration: jest.Mock };
+  let backend: {
+    health: jest.Mock;
+    verifyRegistration: jest.Mock;
+    verifyAuthentication: jest.Mock;
+  };
   let snackBar: { open: jest.Mock };
 
   function createStore(): DemoStore {
@@ -57,6 +62,9 @@ describe('DemoStore', () => {
     backend = {
       health: jest.fn().mockResolvedValue({ status: 'ok' }),
       verifyRegistration: jest.fn().mockResolvedValue({ verified: true }),
+      verifyAuthentication: jest
+        .fn()
+        .mockResolvedValue({ verified: true, username: 'alice' }),
     };
     snackBar = { open: jest.fn() };
   });
@@ -66,29 +74,31 @@ describe('DemoStore', () => {
     jest.restoreAllMocks();
   });
 
+  const HEALTH_CHECK_INTERVAL_MS = 30000;
+
   describe('mode switch', () => {
-    it('starts in mock mode', () => {
+    it('starts in local simulation', () => {
       const store = createStore();
 
-      expect(store.mode()).toBe('mock');
-      expect(store.isRemote()).toBe(false);
+      expect(store.mode()).toBe('local');
+      expect(store.isBackend()).toBe(false);
     });
 
-    it('toggles between mock and remote', () => {
+    it('toggles between local simulation and backend mode', () => {
       const store = createStore();
 
       store.toggleMode();
-      expect(store.mode()).toBe('remote');
-      expect(store.isRemote()).toBe(true);
+      expect(store.mode()).toBe('backend');
+      expect(store.isBackend()).toBe(true);
 
       store.toggleMode();
-      expect(store.mode()).toBe('mock');
+      expect(store.mode()).toBe('local');
     });
 
-    it('checks the backend on entering remote mode, and not on leaving it', async () => {
+    it('checks the backend on entering backend mode, and not on leaving it', async () => {
       const store = createStore();
       await settle();
-      backend.health.mockClear();
+      expect(backend.health).not.toHaveBeenCalled();
 
       store.toggleMode();
       expect(backend.health).toHaveBeenCalledTimes(1);
@@ -97,7 +107,7 @@ describe('DemoStore', () => {
       expect(backend.health).toHaveBeenCalledTimes(1);
     });
 
-    it('clears the server challenge on leaving remote mode', () => {
+    it('clears the server challenge on leaving backend mode', () => {
       const store = createStore();
       store.toggleMode();
       store.serverChallenge.set('abc');
@@ -105,6 +115,60 @@ describe('DemoStore', () => {
       store.toggleMode();
 
       expect(store.serverChallenge()).toBeNull();
+    });
+  });
+
+  describe('health polling', () => {
+    it('does not start in local simulation', async () => {
+      createStore();
+
+      await jest.advanceTimersByTimeAsync(HEALTH_CHECK_INTERVAL_MS * 3);
+
+      expect(backend.health).not.toHaveBeenCalled();
+    });
+
+    it('starts on entering backend mode', async () => {
+      const store = createStore();
+      store.toggleMode();
+      backend.health.mockClear();
+
+      await jest.advanceTimersByTimeAsync(HEALTH_CHECK_INTERVAL_MS * 2);
+
+      expect(backend.health).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops on leaving backend mode', async () => {
+      const store = createStore();
+      store.toggleMode();
+      store.toggleMode();
+      backend.health.mockClear();
+
+      await jest.advanceTimersByTimeAsync(HEALTH_CHECK_INTERVAL_MS * 3);
+
+      expect(backend.health).not.toHaveBeenCalled();
+    });
+
+    it('runs one timer after the mode enters backend twice', async () => {
+      const store = createStore();
+      store.toggleMode();
+      store.toggleMode();
+      store.toggleMode();
+      backend.health.mockClear();
+
+      await jest.advanceTimersByTimeAsync(HEALTH_CHECK_INTERVAL_MS);
+
+      expect(backend.health).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops when the store is destroyed', async () => {
+      const store = createStore();
+      store.toggleMode();
+      TestBed.resetTestingModule();
+      backend.health.mockClear();
+
+      await jest.advanceTimersByTimeAsync(HEALTH_CHECK_INTERVAL_MS * 3);
+
+      expect(backend.health).not.toHaveBeenCalled();
     });
   });
 
@@ -118,6 +182,7 @@ describe('DemoStore', () => {
 
     it('becomes connected when the backend answers', async () => {
       const store = createStore();
+      store.toggleMode();
 
       await settle();
 
@@ -128,6 +193,7 @@ describe('DemoStore', () => {
     it('becomes disconnected with the reason when the backend does not answer', async () => {
       backend.health.mockRejectedValue(new TypeError('Failed to fetch'));
       const store = createStore();
+      store.toggleMode();
 
       await settle();
 
@@ -140,6 +206,7 @@ describe('DemoStore', () => {
     it('recovers when a later check answers', async () => {
       backend.health.mockRejectedValueOnce(new TypeError('Failed to fetch'));
       const store = createStore();
+      store.toggleMode();
       await settle();
 
       store.checkBackendConnection();
@@ -147,6 +214,158 @@ describe('DemoStore', () => {
 
       expect(store.backendConnected()).toBe(true);
       expect(store.backendConnectionError()).toBeNull();
+    });
+  });
+
+  describe('verification', () => {
+    const registration = registrationResponse('cred-1');
+    const authentication = {
+      id: 'cred-1',
+    } as unknown as AuthenticationResponseJSON;
+
+    beforeEach(() => {
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+
+    it('sets the registration success state with the username when the backend verifies', async () => {
+      const store = createStore();
+
+      const verified = await store.verifyRegistration(registration, 'bob');
+
+      expect(verified).toBe(true);
+      expect(backend.verifyRegistration).toHaveBeenCalledWith(registration);
+      expect(store.verifiedRegistration()).toEqual({ username: 'bob' });
+    });
+
+    it('sets no registration success state when the backend rejects, and shows the reason', async () => {
+      backend.verifyRegistration.mockResolvedValue({
+        verified: false,
+        error: 'Unknown, expired or already used challenge',
+      });
+      const store = createStore();
+
+      const verified = await store.verifyRegistration(registration, 'bob');
+
+      expect(verified).toBe(false);
+      expect(store.verifiedRegistration()).toBeNull();
+      expect(snackBar.open).toHaveBeenCalledWith(
+        'Registration rejected by the backend: Unknown, expired or already used challenge',
+        'Close',
+        expect.objectContaining({ panelClass: ['error-snackbar'] })
+      );
+    });
+
+    it('sets no registration success state when the call fails', async () => {
+      backend.verifyRegistration.mockRejectedValue(
+        new TypeError('Failed to fetch')
+      );
+      const store = createStore();
+
+      const verified = await store.verifyRegistration(registration, 'bob');
+
+      expect(verified).toBe(false);
+      expect(store.verifiedRegistration()).toBeNull();
+    });
+
+    it('clears an earlier registration success state when a later verify fails', async () => {
+      const store = createStore();
+      await store.verifyRegistration(registration, 'bob');
+      backend.verifyRegistration.mockResolvedValue({ verified: false });
+
+      await store.verifyRegistration(registration, 'bob');
+
+      expect(store.verifiedRegistration()).toBeNull();
+    });
+
+    it('sets the authentication success state with the username the backend names', async () => {
+      const store = createStore();
+
+      const verified = await store.verifyAuthentication(authentication);
+
+      expect(verified).toBe(true);
+      expect(backend.verifyAuthentication).toHaveBeenCalledWith(authentication);
+      expect(store.verifiedAuthentication()).toEqual({ username: 'alice' });
+    });
+
+    it('sets no authentication success state when the backend rejects, and shows the reason', async () => {
+      backend.verifyAuthentication.mockResolvedValue({
+        verified: false,
+        error: 'Unknown credential',
+      });
+      const store = createStore();
+
+      const verified = await store.verifyAuthentication(authentication);
+
+      expect(verified).toBe(false);
+      expect(store.verifiedAuthentication()).toBeNull();
+      expect(snackBar.open).toHaveBeenCalledWith(
+        'Authentication rejected by the backend: Unknown credential',
+        'Close',
+        expect.objectContaining({ panelClass: ['error-snackbar'] })
+      );
+    });
+
+    it('sets no authentication success state when the call fails', async () => {
+      backend.verifyAuthentication.mockRejectedValue(
+        new TypeError('Failed to fetch')
+      );
+      const store = createStore();
+
+      expect(await store.verifyAuthentication(authentication)).toBe(false);
+      expect(store.verifiedAuthentication()).toBeNull();
+    });
+  });
+
+  describe('server challenge', () => {
+    function responseWithClientData(clientData: string) {
+      return {
+        response: {
+          clientDataJSON: btoa(clientData)
+            .replace(/\+/g, '-')
+            .replace(/\//g, '_')
+            .replace(/=+$/, ''),
+        },
+      } as RegistrationResponseJSON;
+    }
+
+    it('reads the challenge out of the client data', () => {
+      const store = createStore();
+      const response = responseWithClientData(
+        JSON.stringify({ type: 'webauthn.create', challenge: 'c-h_a-l' })
+      );
+
+      expect(store.extractChallenge(response)).toBe('c-h_a-l');
+    });
+
+    it('gives null when the client data holds no challenge', () => {
+      const response = responseWithClientData('{}');
+
+      expect(createStore().extractChallenge(response)).toBeNull();
+    });
+
+    it('gives null when the client data is not JSON', () => {
+      const response = responseWithClientData('not json');
+
+      expect(createStore().extractChallenge(response)).toBeNull();
+    });
+
+    it('gives null when the client data is not base64url', () => {
+      const response = {
+        response: { clientDataJSON: '***' },
+      } as RegistrationResponseJSON;
+
+      expect(createStore().extractChallenge(response)).toBeNull();
+    });
+  });
+
+  describe('local values', () => {
+    it('makes a challenge of 32 random bytes as base64url', () => {
+      const store = createStore();
+
+      const challenge = store.createLocalChallenge();
+
+      expect(challenge).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      expect(store.createLocalChallenge()).not.toBe(challenge);
     });
   });
 
@@ -187,12 +406,15 @@ describe('DemoStore', () => {
       expect(createStore().storedCredentials()).toEqual([]);
     });
 
-    it('adds a credential with the form names and persists it', () => {
+    it('adds a credential under the names it is given and persists it', () => {
       const store = createStore();
-      store.registrationForm.username = 'bob';
-      store.registrationForm.displayName = 'Bob B';
+      store.registrationForm.username = 'preset-form';
+      store.registrationForm.displayName = 'Preset Form';
 
-      store.saveCredential(registrationResponse('cred-2', ['nfc']));
+      store.saveCredential(registrationResponse('cred-2', ['nfc']), {
+        name: 'bob',
+        displayName: 'Bob B',
+      });
 
       expect(store.storedCredentials()).toHaveLength(1);
       expect(store.storedCredentials()[0]).toMatchObject({
@@ -208,8 +430,8 @@ describe('DemoStore', () => {
     it('keeps earlier credentials when it adds one', () => {
       const store = createStore();
 
-      store.saveCredential(registrationResponse('first'));
-      store.saveCredential(registrationResponse('second'));
+      store.saveCredential(registrationResponse('first'), names);
+      store.saveCredential(registrationResponse('second'), names);
 
       expect(store.storedCredentials().map((c) => c.id)).toEqual([
         'first',
@@ -219,8 +441,8 @@ describe('DemoStore', () => {
 
     it('removes one credential and persists the rest', () => {
       const store = createStore();
-      store.saveCredential(registrationResponse('first'));
-      store.saveCredential(registrationResponse('second'));
+      store.saveCredential(registrationResponse('first'), names);
+      store.saveCredential(registrationResponse('second'), names);
 
       store.removeCredential('first');
 
@@ -238,7 +460,7 @@ describe('DemoStore', () => {
 
     it('leaves the list as it is when it removes an unknown id', () => {
       const store = createStore();
-      store.saveCredential(registrationResponse('first'));
+      store.saveCredential(registrationResponse('first'), names);
 
       store.removeCredential('missing');
 
@@ -247,8 +469,8 @@ describe('DemoStore', () => {
 
     it('clears every credential and the stored copy', () => {
       const store = createStore();
-      store.saveCredential(registrationResponse('first'));
-      store.saveCredential(registrationResponse('second'));
+      store.saveCredential(registrationResponse('first'), names);
+      store.saveCredential(registrationResponse('second'), names);
 
       store.clearAllCredentials();
 

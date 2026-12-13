@@ -1,0 +1,145 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { WEBAUTHN_CONFIG, WebAuthnService } from 'ngx-webauthn';
+import { of } from 'rxjs';
+import { BackendClient } from '../state/backend-client';
+import { DemoStore } from '../state/demo.store';
+import { DirectOptions } from './direct-options';
+
+const response = {
+  id: 'new-cred',
+  rawId: 'new-cred',
+  type: 'public-key',
+  clientExtensionResults: {},
+  response: { clientDataJSON: '', attestationObject: '', transports: [] },
+} as RegistrationResponseJSON;
+
+function base64Url(text: string): string {
+  return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
+  fixture.detectChanges();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  fixture.detectChanges();
+}
+
+describe('DirectOptions', () => {
+  let service: { register: jest.Mock; authenticate: jest.Mock };
+
+  function render() {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: WebAuthnService, useValue: service },
+        { provide: BackendClient, useValue: {} },
+        { provide: MatSnackBar, useValue: { open: jest.fn() } },
+        {
+          provide: WEBAUTHN_CONFIG,
+          useValue: {
+            relyingParty: { name: 'Configured RP', id: 'rp.example.com' },
+          },
+        },
+      ],
+    });
+    const store = TestBed.inject(DemoStore);
+    const fixture = TestBed.createComponent(DirectOptions);
+    return { fixture, store };
+  }
+
+  function press(fixture: ComponentFixture<unknown>, label: string): void {
+    const button = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button')
+    ).find((b) => b.textContent?.includes(label));
+    button?.click();
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    service = {
+      register: jest.fn().mockReturnValue(of(response)),
+      authenticate: jest.fn().mockReturnValue(of({})),
+    };
+    // The store reads support through the service
+    (service as Record<string, unknown>)['getSupport'] = () =>
+      of({ isSupported: true });
+  });
+
+  it('registers with the configured relying party and a random user handle that is not the username', async () => {
+    const { fixture } = render();
+    await settle(fixture);
+
+    press(fixture, 'Register with Direct Options');
+
+    const options = service.register.mock
+      .calls[0][0] as PublicKeyCredentialCreationOptionsJSON;
+    expect(options.rp).toEqual({ name: 'Configured RP', id: 'rp.example.com' });
+    expect(options.user.name).toBe('direct-user');
+    expect(options.user.id).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(options.user.id).not.toBe(base64Url('direct-user'));
+    expect(options.challenge).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  });
+
+  it('gives each registration a new user handle', async () => {
+    const { fixture } = render();
+    await settle(fixture);
+
+    press(fixture, 'Register with Direct Options');
+    press(fixture, 'Register with Direct Options');
+
+    const [first, second] = service.register.mock.calls.map(
+      ([options]) => (options as PublicKeyCredentialCreationOptionsJSON).user.id
+    );
+    expect(first).not.toBe(second);
+  });
+
+  it('passes the stored base64url credential ids as they are, to exclude and to allow', async () => {
+    const { fixture, store } = render();
+    store.saveCredential(
+      { ...response, id: 'AbC-_9' },
+      { name: 'a', displayName: 'A' }
+    );
+    await settle(fixture);
+
+    press(fixture, 'Authenticate with Direct Options');
+    press(fixture, 'Register with Direct Options');
+
+    const registration = service.register.mock
+      .calls[0][0] as PublicKeyCredentialCreationOptionsJSON;
+    const authentication = service.authenticate.mock
+      .calls[0][0] as PublicKeyCredentialRequestOptionsJSON;
+    expect(registration.excludeCredentials?.map((c) => c.id)).toEqual([
+      'AbC-_9',
+    ]);
+    expect(authentication.allowCredentials?.map((c) => c.id)).toEqual([
+      'AbC-_9',
+    ]);
+    expect(authentication.rpId).toBe('rp.example.com');
+  });
+
+  it('saves the credential under the names of this form, not the preset form', async () => {
+    const { fixture, store } = render();
+    store.registrationForm.username = 'preset-name';
+    store.registrationForm.displayName = 'Preset Name';
+    await settle(fixture);
+
+    press(fixture, 'Register with Direct Options');
+
+    expect(store.storedCredentials()).toMatchObject([
+      { id: 'new-cred', name: 'direct-user', displayName: 'Direct User' },
+    ]);
+  });
+
+  it('clears an earlier verified state when it shows a result nothing verified', async () => {
+    const { fixture, store } = render();
+    store.verifiedRegistration.set({ username: 'earlier' });
+    store.verifiedAuthentication.set({ username: 'earlier' });
+    await settle(fixture);
+
+    press(fixture, 'Register with Direct Options');
+    await settle(fixture);
+    press(fixture, 'Authenticate with Direct Options');
+
+    expect(store.verifiedRegistration()).toBeNull();
+    expect(store.verifiedAuthentication()).toBeNull();
+  });
+});

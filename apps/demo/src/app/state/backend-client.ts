@@ -6,6 +6,8 @@ const BACKEND_URL = 'http://localhost:3001';
 export interface VerifyReply {
   verified: boolean;
   error?: string;
+  /** Set by the authenticate route: the user it signed in. */
+  username?: string;
 }
 
 /** The demo backend's health and verify routes. */

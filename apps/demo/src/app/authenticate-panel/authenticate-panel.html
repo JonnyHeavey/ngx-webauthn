@@ -39,7 +39,7 @@
       </button>
     </div>
     } @if (store.lastAuthenticationResult(); as result) {
-    <app-result-view title="Authentication Successful" [value]="result" />
+    <app-result-view [title]="resultTitle()" [value]="result" />
     }
   </mat-card-content>
 </mat-card>

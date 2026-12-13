@@ -1,4 +1,4 @@
-<div class="mode-switch" [class.remote-mode-active]="store.isRemote()">
+<div class="mode-switch" [class.backend-mode-active]="store.isBackend()">
   <mat-card class="mode-header-card">
     <mat-card-content>
       <div class="mode-header-content">
@@ -7,63 +7,63 @@
             <mat-icon>fingerprint</mat-icon>
             WebAuthn Demo
           </h2>
-          @if (store.isRemote()) {
-          <div class="remote-badge">
+          @if (store.isBackend()) {
+          <div class="backend-badge">
             <mat-icon>cloud</mat-icon>
-            Remote Mode Active
+            Backend mode
           </div>
           } @else {
-          <div class="mock-badge">
+          <div class="local-badge">
             <mat-icon>offline_bolt</mat-icon>
-            Mock Mode
+            Local simulation
           </div>
           }
         </div>
 
-        @if (store.remoteModeAvailable()) {
+        @if (store.backendModeAvailable()) {
         <div class="mode-toggle-section">
           <div class="mode-toggle-label">
             <strong>Select Operation Mode:</strong>
             <p class="mode-toggle-subtitle">
-              Choose how WebAuthn challenges are generated
+              Choose who makes the challenge and who checks the response
             </p>
           </div>
 
           <div class="mode-toggle-buttons">
             <button
               mat-stroked-button
-              [color]="!store.isRemote() ? 'primary' : ''"
-              [class.active-mode]="!store.isRemote()"
-              (click)="!store.isRemote() && store.toggleMode()"
+              [color]="!store.isBackend() ? 'primary' : ''"
+              [class.active-mode]="!store.isBackend()"
+              (click)="store.isBackend() && store.toggleMode()"
               class="mode-button"
             >
               <mat-icon>offline_bolt</mat-icon>
               <div class="mode-button-content">
-                <strong>Mock Mode</strong>
+                <strong>Local simulation</strong>
                 <span class="mode-button-desc">
-                  Challenges generated locally (for testing)
+                  The browser makes the challenge; nothing is verified
                 </span>
               </div>
             </button>
 
             <button
               mat-stroked-button
-              [color]="store.isRemote() ? 'primary' : ''"
-              [class.active-mode]="store.isRemote()"
-              (click)="store.isRemote() && store.toggleMode()"
+              [color]="store.isBackend() ? 'primary' : ''"
+              [class.active-mode]="store.isBackend()"
+              (click)="!store.isBackend() && store.toggleMode()"
               class="mode-button"
             >
               <mat-icon>cloud</mat-icon>
               <div class="mode-button-content">
-                <strong>Remote Mode</strong>
+                <strong>Backend mode</strong>
                 <span class="mode-button-desc">
-                  Challenges from backend server (production)
+                  The backend makes the challenge and verifies the response
                 </span>
               </div>
             </button>
           </div>
 
-          @if (store.isRemote()) {
+          @if (store.isBackend()) {
           <div class="backend-status-section">
             <div class="backend-status-header">
               <strong>Backend Connection Status:</strong>
@@ -125,10 +125,10 @@
         <div class="mode-unavailable">
           <mat-icon>info</mat-icon>
           <div>
-            <strong>Remote Mode Unavailable</strong>
+            <strong>Backend mode unavailable</strong>
             <p>
-              Remote mode is only available when running on localhost for
-              security reasons.
+              Backend mode needs the demo backend, which runs on localhost. This
+              page runs the local simulation only.
             </p>
           </div>
         </div>
@@ -140,7 +140,7 @@
   <!-- Mode Information Panel -->
   <mat-card class="mode-info-card">
     <mat-card-content>
-      <mat-expansion-panel [expanded]="!store.isRemote()">
+      <mat-expansion-panel [expanded]="!store.isBackend()">
         <mat-expansion-panel-header>
           <mat-panel-title>
             <mat-icon>info</mat-icon>
@@ -152,20 +152,22 @@
           <div class="mode-info-section">
             <h3>
               <mat-icon>offline_bolt</mat-icon>
-              Mock Mode
+              Local simulation
             </h3>
             <p>
-              <strong>What it does:</strong> Generates WebAuthn challenges
-              locally in the browser using JavaScript.
+              <strong>What it does:</strong> Makes the WebAuthn challenge in the
+              browser and calls the authenticator. Nothing checks the response,
+              so this demo shows no "verified" state in this mode.
             </p>
             <p>
-              <strong>When to use:</strong> Quick testing, development, or when
-              you don't have a backend server running.
+              <strong>When to use:</strong> Trying the library and the browser
+              prompts when no backend is running.
             </p>
             <p>
-              <strong>Security Note:</strong> This is for demonstration only. In
-              production, challenges MUST be generated by your backend server to
-              prevent replay attacks.
+              <strong>Security note:</strong> A real app must not do this. The
+              relying party's server must make each challenge, accept it once
+              and check the response; a challenge made in the browser proves
+              nothing.
             </p>
           </div>
 
@@ -174,37 +176,26 @@
           <div class="mode-info-section">
             <h3>
               <mat-icon>cloud</mat-icon>
-              Remote Mode
+              Backend mode
             </h3>
             <p>
-              <strong>What it does:</strong> Fetches WebAuthn challenges from a
-              backend server via HTTP API.
+              <strong>What it does:</strong> Asks the demo backend for the
+              options, runs the ceremony, and sends the response back. The demo
+              shows success only after the backend verifies the signature,
+              challenge, origin and relying party id.
             </p>
             <p>
-              <strong>When to use:</strong> Production applications, security
-              testing, or when you need to verify credentials on the server.
+              <strong>When to use:</strong> To see the flow a real app follows.
+              The backend keeps its credentials in memory, so a restart clears
+              them.
             </p>
-            <p>
-              <strong>Why it's important:</strong> The backend server generates
-              cryptographically secure challenges and can verify credential
-              responses, providing complete end-to-end security.
-            </p>
-            <div class="remote-benefits">
-              <strong>Benefits:</strong>
-              <ul>
-                <li>✓ Secure challenge generation</li>
-                <li>✓ Server-side credential verification</li>
-                <li>✓ Prevents replay attacks</li>
-                <li>✓ Production-ready security</li>
-              </ul>
-            </div>
           </div>
 
-          @if (store.isRemote()) {
+          @if (store.isBackend()) {
           <div class="getting-started-panel">
             <h3>
               <mat-icon>rocket_launch</mat-icon>
-              Getting Started with Remote Mode
+              Getting started with backend mode
             </h3>
             <ol class="getting-started-steps">
               <li>
@@ -220,8 +211,8 @@
                 Registration" tab and fill in your details
               </li>
               <li>
-                <strong>Observe the challenge:</strong> Notice the
-                "Server-Generated Challenge" that appears below
+                <strong>Observe the challenge:</strong> The challenge the
+                backend issued appears below after each ceremony
               </li>
               <li>
                 <strong>Authenticate:</strong> Use the "Preset Authentication"
@@ -239,7 +230,9 @@
                   You'll see server-generated challenges displayed in the UI
                 </li>
                 <li>
-                  All operations are logged to the browser console for debugging
+                  The success message and the "verified" title appear only after
+                  the backend verifies the response; a rejection shows the
+                  backend's reason
                 </li>
               </ul>
             </div>
@@ -251,7 +244,7 @@
   </mat-card>
 
   <!-- Server Challenge Display -->
-  @if (store.isRemote() && store.serverChallenge()) {
+  @if (store.isBackend() && store.serverChallenge()) {
   <mat-card class="challenge-card">
     <mat-card-header>
       <mat-card-title>
@@ -259,7 +252,7 @@
         Server-Generated Challenge
       </mat-card-title>
       <mat-card-subtitle>
-        This challenge was securely generated by the backend server
+        The challenge the backend issued for the last ceremony
       </mat-card-subtitle>
     </mat-card-header>
     <mat-card-content>
@@ -273,13 +266,8 @@
         <div class="challenge-explanation">
           <mat-icon>info</mat-icon>
           <p>
-            This is a cryptographically secure random challenge generated by
-            your backend server. It ensures that each WebAuthn operation is
-            unique and prevents replay attacks.
-          </p>
-          <p class="challenge-note">
-            <strong>Note:</strong> In production, the server would also verify
-            the credential response to ensure authenticity.
+            The backend made this challenge and accepts it once. It is read from
+            the client data that the authenticator signed.
           </p>
         </div>
       </div>
