@@ -440,8 +440,9 @@ export class WebAuthnService {
    * arrives as an error on the Observable; the call itself does not throw.
    *
    * Errors: `InvalidOptionsError` when the registration endpoint is not
-   * configured or `HttpClient` is not available (add `provideHttpClient()`); `RemoteEndpointError` when the request fails; `WebAuthnTimeoutError`
-   * when it times out; `InvalidRemoteOptionsError` when the server's options
+   * configured, or when the injector gives no `HttpClient` (for example, one
+   * provided as `null`); `RemoteEndpointError` when the request fails;
+   * `WebAuthnTimeoutError` when it times out; `InvalidRemoteOptionsError` when the server's options
    * are not valid; the ceremony's own errors, unchanged.
    *
    * @example
@@ -503,8 +504,9 @@ export class WebAuthnService {
    * arrives as an error on the Observable; the call itself does not throw.
    *
    * Errors: `InvalidOptionsError` when the authentication endpoint is not
-   * configured or `HttpClient` is not available (add `provideHttpClient()`); `RemoteEndpointError` when the request fails; `WebAuthnTimeoutError`
-   * when it times out; `InvalidRemoteOptionsError` when the server's options
+   * configured, or when the injector gives no `HttpClient` (for example, one
+   * provided as `null`); `RemoteEndpointError` when the request fails;
+   * `WebAuthnTimeoutError` when it times out; `InvalidRemoteOptionsError` when the server's options
    * are not valid; the ceremony's own errors, unchanged.
    *
    * @example
@@ -558,8 +560,10 @@ export class WebAuthnService {
 
   /**
    * POSTs to the options endpoint. `HttpClient` is resolved on subscribe, so
-   * an app that never calls a remote method never asks for it; where it is
-   * unavailable the Observable errors with `InvalidOptionsError`. The timeout
+   * an app that never calls a remote method never asks for it. Angular provides
+   * `HttpClient` in root, so it is there without `provideHttpClient()`; the
+   * Observable errors with `InvalidOptionsError` only when the injector gives
+   * no `HttpClient`, for example one provided as `null`. The timeout
    * is the configured one in milliseconds; a configured `0` is kept, and only
    * a missing value takes the default.
    */
