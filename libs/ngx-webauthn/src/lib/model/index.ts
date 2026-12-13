@@ -20,12 +20,6 @@ export type {
   RegisterConfig,
 } from './operation-config';
 
-// Remote configuration
-export type {
-  RemoteAuthenticationRequest,
-  RemoteRegistrationRequest,
-} from './remote-config';
-
 // Response interfaces (includes both raw and enhanced responses)
 export type {
   AuthenticationResponse,

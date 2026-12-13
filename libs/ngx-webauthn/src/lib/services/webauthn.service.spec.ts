@@ -1,8 +1,5 @@
 import { provideHttpClient, withXhr } from '@angular/common/http';
-import {
-  HttpTestingController,
-  provideHttpClientTesting,
-} from '@angular/common/http/testing';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import {
   AuthenticatorError,
@@ -30,7 +27,6 @@ class MockPublicKeyCredential {
 
 describe('WebAuthnService', () => {
   let service: WebAuthnService;
-  let httpMock: HttpTestingController;
   let mockNavigator: any;
   let mockCredentials: any;
 
@@ -51,7 +47,6 @@ describe('WebAuthnService', () => {
       ],
     });
     service = TestBed.inject(WebAuthnService);
-    httpMock = TestBed.inject(HttpTestingController);
 
     // Mock navigator.credentials
     mockCredentials = {

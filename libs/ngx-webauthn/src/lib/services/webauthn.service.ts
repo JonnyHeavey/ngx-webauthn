@@ -28,11 +28,6 @@ import type {
 } from '../model';
 
 import type { AuthenticateConfig, RegisterConfig } from '../model';
-import type {
-  RemoteAuthenticationRequest,
-  RemoteRegistrationRequest,
-} from '../model/remote-config';
-
 import {
   buildAuthenticationOptions,
   buildRegistrationOptions,
@@ -385,11 +380,13 @@ export class WebAuthnService {
    *
    * @param request Data to send to server (can be any object your server expects)
    * @template T Type constraint for the request payload
-   * @returns Observable containing the registration response
+   * @returns Observable containing the registration response. Every failure
+   * arrives as an error on the Observable; the call itself does not throw.
    *
-   * @throws {InvalidOptionsError} When remote registration endpoint is not configured
-   * @throws {RemoteEndpointError} When server request fails
-   * @throws {InvalidRemoteOptionsError} When server returns invalid options
+   * Errors: `InvalidOptionsError` when the registration endpoint is not
+   * configured; `RemoteEndpointError` when the request fails; `TimeoutError`
+   * when it times out; `InvalidRemoteOptionsError` when the server's options
+   * are not valid; the ceremony's own errors, unchanged.
    *
    * @example
    * ```typescript
@@ -410,14 +407,19 @@ export class WebAuthnService {
    * }).subscribe(response => console.log('Success:', response));
    * ```
    */
-  registerRemote<T extends Record<string, any> = Record<string, any>>(
-    request: RemoteRegistrationRequest<T>
+  registerRemote<T extends object>(
+    request: T
   ): Observable<RegistrationResponse> {
-    this.validateRemoteRegistrationConfig();
-
-    const endpoint = this.config.remoteEndpoints!.registration!;
-    const timeoutMs =
-      this.config.remoteEndpoints?.requestOptions?.timeout || 10000;
+    const endpoint = this.config.remoteEndpoints?.registration;
+    if (!endpoint) {
+      return throwError(
+        () =>
+          new InvalidOptionsError(
+            'Remote registration endpoint not configured. Add remoteEndpoints.registration to your WebAuthn config.'
+          )
+      );
+    }
+    const timeoutMs = this.requestTimeout();
 
     return this.http.post<unknown>(endpoint, request).pipe(
       timeout(timeoutMs),
@@ -444,11 +446,13 @@ export class WebAuthnService {
    *
    * @param request Optional data to send to server (defaults to empty object)
    * @template T Type constraint for the request payload
-   * @returns Observable containing the authentication response
+   * @returns Observable containing the authentication response. Every failure
+   * arrives as an error on the Observable; the call itself does not throw.
    *
-   * @throws {InvalidOptionsError} When remote authentication endpoint is not configured
-   * @throws {RemoteEndpointError} When server request fails
-   * @throws {InvalidRemoteOptionsError} When server returns invalid options
+   * Errors: `InvalidOptionsError` when the authentication endpoint is not
+   * configured; `RemoteEndpointError` when the request fails; `TimeoutError`
+   * when it times out; `InvalidRemoteOptionsError` when the server's options
+   * are not valid; the ceremony's own errors, unchanged.
    *
    * @example
    * ```typescript
@@ -462,14 +466,19 @@ export class WebAuthnService {
    *   .subscribe(response => console.log('Success:', response));
    * ```
    */
-  authenticateRemote<T extends Record<string, any> = Record<string, any>>(
-    request?: RemoteAuthenticationRequest<T>
+  authenticateRemote<T extends object>(
+    request?: T
   ): Observable<AuthenticationResponse> {
-    this.validateRemoteAuthenticationConfig();
-
-    const endpoint = this.config.remoteEndpoints!.authentication!;
-    const timeoutMs =
-      this.config.remoteEndpoints?.requestOptions?.timeout || 10000;
+    const endpoint = this.config.remoteEndpoints?.authentication;
+    if (!endpoint) {
+      return throwError(
+        () =>
+          new InvalidOptionsError(
+            'Remote authentication endpoint not configured. Add remoteEndpoints.authentication to your WebAuthn config.'
+          )
+      );
+    }
+    const timeoutMs = this.requestTimeout();
 
     return this.http.post<unknown>(endpoint, request || {}).pipe(
       timeout(timeoutMs),
@@ -488,27 +497,12 @@ export class WebAuthnService {
   }
 
   /**
-   * Validates that remote registration endpoint is configured
+   * The timeout of the options request in milliseconds. A configured `0` is
+   * kept; only a missing value takes the default.
    * @private
    */
-  private validateRemoteRegistrationConfig(): void {
-    if (!this.config.remoteEndpoints?.registration) {
-      throw new InvalidOptionsError(
-        'Remote registration endpoint not configured. Add remoteEndpoints.registration to your WebAuthn config.'
-      );
-    }
-  }
-
-  /**
-   * Validates that remote authentication endpoint is configured
-   * @private
-   */
-  private validateRemoteAuthenticationConfig(): void {
-    if (!this.config.remoteEndpoints?.authentication) {
-      throw new InvalidOptionsError(
-        'Remote authentication endpoint not configured. Add remoteEndpoints.authentication to your WebAuthn config.'
-      );
-    }
+  private requestTimeout(): number {
+    return this.config.remoteEndpoints?.requestOptions?.timeout ?? 10000;
   }
 
   /**

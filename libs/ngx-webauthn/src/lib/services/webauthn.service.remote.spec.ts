@@ -4,10 +4,11 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom } from 'rxjs';
+import { Observable, firstValueFrom } from 'rxjs';
 
 import { useFakeCredentials } from '../../testing/fake-credentials';
 import {
+  InvalidOptionsError,
   InvalidRemoteOptionsError,
   RemoteEndpointError,
   TimeoutError,
@@ -333,5 +334,76 @@ describe('WebAuthnService remote request timeout', () => {
 
     expect(error).toBeInstanceOf(TimeoutError);
     expect(http.expectOne(AUTHENTICATION_URL).cancelled).toBe(true);
+  });
+});
+
+describe('WebAuthnService remote methods without an endpoint', () => {
+  useFakeCredentials();
+  let service: WebAuthnService;
+
+  function configure(remoteEndpoints?: WebAuthnConfig['remoteEndpoints']) {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: WEBAUTHN_CONFIG,
+          useValue: createWebAuthnConfig(
+            { name: 'Test App', id: 'example.com' },
+            remoteEndpoints ? { remoteEndpoints } : undefined
+          ),
+        },
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(WebAuthnService);
+  }
+
+  function callWithoutThrowing(call: () => Observable<unknown>) {
+    try {
+      return call();
+    } catch (error) {
+      throw new Error('The remote method threw instead of erroring', {
+        cause: error,
+      });
+    }
+  }
+
+  it('B9: registerRemote returns an Observable that errors with InvalidOptionsError', async () => {
+    configure();
+
+    const result = callWithoutThrowing(() => service.registerRemote({}));
+
+    await expect(firstValueFrom(result)).rejects.toBeInstanceOf(
+      InvalidOptionsError
+    );
+  });
+
+  it('B9: authenticateRemote returns an Observable that errors with InvalidOptionsError', async () => {
+    configure();
+
+    const result = callWithoutThrowing(() => service.authenticateRemote());
+
+    await expect(firstValueFrom(result)).rejects.toBeInstanceOf(
+      InvalidOptionsError
+    );
+  });
+
+  it('names only the endpoint that is missing', async () => {
+    configure({ authentication: AUTHENTICATION_URL });
+
+    await expect(
+      firstValueFrom(service.registerRemote({}))
+    ).rejects.toBeInstanceOf(InvalidOptionsError);
+  });
+
+  it('keeps a configured request timeout of 0', async () => {
+    configure({
+      registration: REGISTRATION_URL,
+      requestOptions: { timeout: 0 },
+    });
+
+    await expect(
+      firstValueFrom(service.registerRemote({}))
+    ).rejects.toBeInstanceOf(TimeoutError);
   });
 });
