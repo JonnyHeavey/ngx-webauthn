@@ -71,7 +71,7 @@
     },
     "changelog": {
       "projectChangelogs": {
-        "file": false,
+        "file": "CHANGELOG.md",
         "createRelease": "github"
       }
     }
