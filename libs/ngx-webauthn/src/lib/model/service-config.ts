@@ -49,19 +49,15 @@ export interface WebAuthnConfig {
   defaultAlgorithms?: PublicKeyCredentialParameters[];
 
   /**
-   * Whether to enforce user verification by default
-   * @default false
-   */
-  enforceUserVerification?: boolean;
-
-  /**
    * Default attestation conveyance preference
    * @default "none"
    */
   defaultAttestation?: AttestationConveyancePreference;
 
   /**
-   * Default authenticator selection criteria
+   * Default authenticator selection criteria. Its `userVerification` is also
+   * the default for authentication options built from a config.
+   * @default { userVerification: 'preferred' }
    */
   defaultAuthenticatorSelection?: AuthenticatorSelectionCriteria;
 
@@ -102,7 +98,6 @@ export const DEFAULT_WEBAUTHN_CONFIG: Omit<WebAuthnConfig, 'relyingParty'> =
     defaultAlgorithms: DEFAULT_PUB_KEY_CRED_PARAMS.map((params) => ({
       ...params,
     })),
-    enforceUserVerification: false,
     defaultAttestation: 'none',
     defaultAuthenticatorSelection: {
       userVerification: 'preferred',

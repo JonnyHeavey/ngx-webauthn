@@ -269,6 +269,53 @@ describe('buildRegistrationOptions', () => {
     });
   });
 
+  describe('B7: user verification resolves per-call, then preset, then service default', () => {
+    const service = serviceConfig({
+      defaultAuthenticatorSelection: { userVerification: 'discouraged' },
+    });
+
+    it('should take the per-call value first', () => {
+      const options = buildRegistrationOptions(
+        registerConfig({
+          preset: 'platformAuthenticator',
+          authenticatorSelection: { userVerification: 'preferred' },
+        }),
+        service
+      );
+      expect(options.authenticatorSelection?.userVerification).toBe(
+        'preferred'
+      );
+    });
+
+    it('should take the preset when no per-call value is given', () => {
+      const options = buildRegistrationOptions(
+        registerConfig({ preset: 'platformAuthenticator' }),
+        service
+      );
+      expect(options.authenticatorSelection?.userVerification).toBe('required');
+    });
+
+    it('should take the service default when there is no per-call value and no preset', () => {
+      const options = buildRegistrationOptions(registerConfig(), service);
+      expect(options.authenticatorSelection?.userVerification).toBe(
+        'discouraged'
+      );
+    });
+
+    it('should keep the service default when a per-call authenticatorSelection sets other fields', () => {
+      const options = buildRegistrationOptions(
+        registerConfig({
+          authenticatorSelection: { authenticatorAttachment: 'platform' },
+        }),
+        service
+      );
+      expect(options.authenticatorSelection).toEqual({
+        authenticatorAttachment: 'platform',
+        userVerification: 'discouraged',
+      });
+    });
+  });
+
   describe('presets', () => {
     it.each([
       ['passkey', { residentKey: 'required', userVerification: 'preferred' }],
@@ -298,6 +345,23 @@ describe('buildRegistrationOptions', () => {
         expect(options.authenticatorSelection).toEqual(expected);
       }
     );
+
+    it('should fill authenticatorSelection fields the preset leaves out from the service default', () => {
+      const options = buildRegistrationOptions(
+        registerConfig({ preset: 'passkey' }),
+        serviceConfig({
+          defaultAuthenticatorSelection: {
+            authenticatorAttachment: 'platform',
+            userVerification: 'discouraged',
+          },
+        })
+      );
+      expect(options.authenticatorSelection).toEqual({
+        authenticatorAttachment: 'platform',
+        residentKey: 'required',
+        userVerification: 'preferred',
+      });
+    });
 
     it('should let a per-call authenticatorSelection field override the preset and keep the others', () => {
       const options = buildRegistrationOptions(
@@ -475,7 +539,17 @@ describe('buildAuthenticationOptions', () => {
     });
   });
 
-  describe('user verification', () => {
+  describe('B7: user verification resolves per-call, then preset, then service default', () => {
+    it('should take the service default when there is no per-call value and no preset', () => {
+      const options = buildAuthenticationOptions(
+        authenticateConfig(),
+        serviceConfig({
+          defaultAuthenticatorSelection: { userVerification: 'discouraged' },
+        })
+      );
+      expect(options.userVerification).toBe('discouraged');
+    });
+
     it('should take the per-call value over the preset', () => {
       const options = buildAuthenticationOptions(
         authenticateConfig({ preset: 'passkey', userVerification: 'required' }),

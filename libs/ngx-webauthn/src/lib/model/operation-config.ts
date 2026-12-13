@@ -97,12 +97,6 @@ export interface AuthenticateConfig
     >
   > {
   /**
-   * Optional username hint for discoverable credentials
-   * Not required for authentication, but can be used for user experience
-   */
-  username?: string;
-
-  /**
    * Optional preset to use as base configuration
    * Affects user verification and other authentication parameters
    */

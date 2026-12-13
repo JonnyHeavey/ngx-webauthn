@@ -78,7 +78,7 @@ describe('WebAuthn Providers', () => {
 
       const configOverrides = {
         defaultTimeout: 45000,
-        enforceUserVerification: true,
+        defaultAttestation: 'direct' as const,
       };
 
       const providers = provideWebAuthn(relyingParty, configOverrides);
@@ -90,7 +90,7 @@ describe('WebAuthn Providers', () => {
       const config = configProvider.useValue;
 
       expect(config.defaultTimeout).toBe(45000);
-      expect(config.enforceUserVerification).toBe(true);
+      expect(config.defaultAttestation).toBe('direct');
       expect(config.relyingParty).toEqual(relyingParty);
     });
 

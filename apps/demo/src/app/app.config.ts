@@ -1,13 +1,13 @@
+import { provideHttpClient, withFetch } from '@angular/common/http';
 import {
   ApplicationConfig,
   provideBrowserGlobalErrorListeners,
   provideZoneChangeDetection,
 } from '@angular/core';
-import { provideRouter } from '@angular/router';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
-import { provideHttpClient, withFetch } from '@angular/common/http';
-import { appRoutes } from './app.routes';
+import { provideRouter } from '@angular/router';
 import { provideWebAuthn } from 'ngx-webauthn';
+import { appRoutes } from './app.routes';
 
 /**
  * Determines the appropriate RP ID based on the current hostname
@@ -61,7 +61,7 @@ export const appConfig: ApplicationConfig = {
           },
         },
         // You can add more options here:
-        // enforceUserVerification: false,
+        // defaultAuthenticatorSelection: { userVerification: 'preferred' },
         // defaultAttestation: 'none',
         // defaultAlgorithms: [custom algorithms]
       }

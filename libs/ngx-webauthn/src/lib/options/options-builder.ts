@@ -1,8 +1,10 @@
 /**
  * Builds native browser options from a preset config.
  *
- * Pure functions: the result depends only on the arguments, and no argument is
- * changed. Validation failures throw `InvalidOptionsError`.
+ * Every field resolves in one order: the per-call value, then the preset, then
+ * the service default. Pure functions: the result depends only on the
+ * arguments, and no argument is changed. Validation failures throw
+ * `InvalidOptionsError`.
  */
 
 import { copyToArrayBuffer, decodeBase64url } from '../ceremony/base64url';
@@ -57,10 +59,11 @@ export function buildRegistrationOptions(
         DEFAULT_PUB_KEY_CRED_PARAMS
     ),
     timeout:
-      config.timeout ?? (webAuthnConfig.defaultTimeout || FALLBACK_TIMEOUT),
+      config.timeout ?? webAuthnConfig.defaultTimeout ?? FALLBACK_TIMEOUT,
     attestation:
       config.attestation ??
-      (webAuthnConfig.defaultAttestation || FALLBACK_ATTESTATION),
+      webAuthnConfig.defaultAttestation ??
+      FALLBACK_ATTESTATION,
     excludeCredentials: toDescriptors(
       config.excludeCredentials,
       'excludeCredentials'
@@ -90,16 +93,19 @@ export function buildAuthenticationOptions(
   const options: PublicKeyCredentialRequestOptions = {
     challenge,
     timeout:
-      config.timeout ?? (webAuthnConfig.defaultTimeout || FALLBACK_TIMEOUT),
-    userVerification:
-      config.userVerification ??
-      preset?.authenticatorSelection.userVerification ??
-      (webAuthnConfig.enforceUserVerification ? 'required' : 'preferred'),
+      config.timeout ?? webAuthnConfig.defaultTimeout ?? FALLBACK_TIMEOUT,
     allowCredentials: toDescriptors(
       config.allowCredentials,
       'allowCredentials'
     ),
   };
+  const userVerification =
+    config.userVerification ??
+    preset?.authenticatorSelection.userVerification ??
+    webAuthnConfig.defaultAuthenticatorSelection?.userVerification;
+  if (userVerification !== undefined) {
+    options.userVerification = userVerification;
+  }
   if (webAuthnConfig.relyingParty.id !== undefined) {
     options.rpId = webAuthnConfig.relyingParty.id;
   }
@@ -128,12 +134,22 @@ function resolveAuthenticatorSelection(
   preset: Preset | undefined,
   serviceDefault: AuthenticatorSelectionCriteria | undefined
 ): AuthenticatorSelectionCriteria | undefined {
-  const base = preset ? preset.authenticatorSelection : serviceDefault;
-  if (base === undefined && perCall === undefined) {
+  if (!serviceDefault && !preset && !perCall) {
     return undefined;
   }
-  // A fresh object, so that no call writes into a preset or a default.
-  return { ...base, ...perCall };
+  // Merged field by field into a fresh object, so that no call writes into a
+  // preset or a default.
+  return {
+    ...definedFields(serviceDefault),
+    ...definedFields(preset?.authenticatorSelection),
+    ...definedFields(perCall),
+  };
+}
+
+function definedFields<T extends object>(value: T | undefined): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(value ?? {}).filter(([, field]) => field !== undefined)
+  ) as Partial<T>;
 }
 
 function requireChallenge(
