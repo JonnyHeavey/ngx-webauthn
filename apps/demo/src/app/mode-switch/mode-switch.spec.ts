@@ -63,6 +63,24 @@ describe('ModeSwitch', () => {
     expect(store.isBackend()).toBe(false);
   });
 
+  it('marks the button of the active mode as pressed', async () => {
+    const { fixture, button } = render();
+    await settle(fixture);
+
+    expect(button('Local simulation')?.getAttribute('aria-pressed')).toBe(
+      'true'
+    );
+    expect(button('Backend mode')?.getAttribute('aria-pressed')).toBe('false');
+
+    button('Backend mode')?.click();
+    await settle(fixture);
+
+    expect(button('Local simulation')?.getAttribute('aria-pressed')).toBe(
+      'false'
+    );
+    expect(button('Backend mode')?.getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('keeps the mode when the button of the active mode is pressed', async () => {
     const { fixture, button, store } = render();
     await settle(fixture);

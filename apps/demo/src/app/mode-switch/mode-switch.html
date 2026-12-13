@@ -34,6 +34,7 @@
               mat-stroked-button
               [color]="!store.isBackend() ? 'primary' : ''"
               [class.active-mode]="!store.isBackend()"
+              [attr.aria-pressed]="!store.isBackend()"
               (click)="store.isBackend() && store.toggleMode()"
               class="mode-button"
             >
@@ -50,6 +51,7 @@
               mat-stroked-button
               [color]="store.isBackend() ? 'primary' : ''"
               [class.active-mode]="store.isBackend()"
+              [attr.aria-pressed]="store.isBackend()"
               (click)="!store.isBackend() && store.toggleMode()"
               class="mode-button"
             >
