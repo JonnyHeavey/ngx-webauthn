@@ -11,6 +11,7 @@ import {
   InvalidRemoteOptionsError,
   PresetName,
   RemoteEndpointError,
+  WEBAUTHN_CONFIG,
   WebAuthnError,
   WebAuthnService,
   WebAuthnSupport,
@@ -19,6 +20,26 @@ import { BackendClient } from './backend-client';
 
 const CREDENTIALS_KEY = 'webauthn-demo-credentials';
 const HEALTH_CHECK_INTERVAL_MS = 30000;
+
+/**
+ * The reason the backend's authenticate/verify route gives when it holds no
+ * credential with the response's id (`apps/webauthn-backend/src/routes.ts`).
+ */
+const UNKNOWN_CREDENTIAL = 'Unknown credential';
+/** Long enough to read the explanation; the message also has a Close button. */
+const UNKNOWN_CREDENTIAL_DURATION_MS = 15000;
+const UNKNOWN_CREDENTIAL_HELP =
+  'This passkey is on your authenticator, but this backend has no record of it: ' +
+  'the backend rejected its registration, or has restarted since (it keeps credentials in memory only). ' +
+  "Register again for a passkey it knows, and remove this one in your browser's or system's passkey manager if it is still offered.";
+
+/**
+ * The WebAuthn Signal API method, which only some browsers have; the DOM
+ * typings declare it as always present.
+ */
+type SignalApi = Partial<
+  Pick<typeof PublicKeyCredential, 'signalUnknownCredential'>
+>;
 
 /**
  * `local` is the local simulation: the browser makes the challenge and nothing
@@ -52,6 +73,8 @@ export class DemoStore {
   private readonly webAuthnService = inject(WebAuthnService);
   private readonly backend = inject(BackendClient);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly rpId =
+    inject(WEBAUTHN_CONFIG).relyingParty.id ?? window.location.hostname;
 
   readonly support = signal<WebAuthnSupport>({
     isSupported: false,
@@ -197,6 +220,8 @@ export class DemoStore {
     try {
       const reply = await this.backend.verifyRegistration(response);
       if (!reply.verified) {
+        // The browser created the passkey before the backend refused it.
+        void this.signalUnknownCredential(response.id);
         this.showRejection('Registration', reply.error);
         return false;
       }
@@ -216,7 +241,7 @@ export class DemoStore {
     try {
       const reply = await this.backend.verifyAuthentication(response);
       if (!reply.verified) {
-        this.showRejection('Authentication', reply.error);
+        this.showAuthenticationRejection(response.id, reply.error);
         return false;
       }
       this.verifiedAuthentication.set({ username: reply.username ?? '' });
@@ -267,12 +292,12 @@ export class DemoStore {
     });
   }
 
-  showRejection(ceremony: string, reason?: string): void {
+  showRejection(ceremony: string, reason?: string, duration = 7000): void {
     console.error(`${ceremony} rejected by the backend:`, reason);
     this.snackBar.open(
       `${ceremony} rejected by the backend: ${reason ?? 'no reason given'}`,
       'Close',
-      { duration: 7000, panelClass: ['error-snackbar'] }
+      { duration, panelClass: ['error-snackbar'] }
     );
   }
 
@@ -305,6 +330,45 @@ export class DemoStore {
       duration,
       panelClass: ['error-snackbar'],
     });
+  }
+
+  /**
+   * An unknown credential gets an explanation, since the browser offered a
+   * passkey that this backend cannot use, and is signalled to the browser.
+   */
+  private showAuthenticationRejection(
+    credentialId: string,
+    reason?: string
+  ): void {
+    if (reason !== UNKNOWN_CREDENTIAL) {
+      this.showRejection('Authentication', reason);
+      return;
+    }
+    void this.signalUnknownCredential(credentialId);
+    this.showRejection(
+      'Authentication',
+      `${reason}. ${UNKNOWN_CREDENTIAL_HELP}`,
+      UNKNOWN_CREDENTIAL_DURATION_MS
+    );
+  }
+
+  /**
+   * Tells the browser that the backend does not know this credential, so that
+   * the browser can remove the passkey and stop offering it. Where the browser
+   * has no Signal API this does nothing. A refusal is not the visitor's
+   * concern, so it only goes to the console.
+   */
+  private async signalUnknownCredential(credentialId: string): Promise<void> {
+    const api = (globalThis as { PublicKeyCredential?: SignalApi })
+      .PublicKeyCredential;
+    if (typeof api?.signalUnknownCredential !== 'function') {
+      return;
+    }
+    try {
+      await api.signalUnknownCredential({ rpId: this.rpId, credentialId });
+    } catch (error) {
+      console.warn('The browser refused the unknown-credential signal', error);
+    }
   }
 
   /**

@@ -1,6 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { WebAuthnService, WebAuthnSupport } from 'ngx-webauthn';
+import {
+  WEBAUTHN_CONFIG,
+  WebAuthnService,
+  WebAuthnSupport,
+} from 'ngx-webauthn';
 import { of } from 'rxjs';
 import { BackendClient } from '../state/backend-client';
 import { DemoStore } from '../state/demo.store';
@@ -37,6 +41,10 @@ describe('SupportPanel', () => {
           useValue: { health: jest.fn().mockResolvedValue({ status: 'ok' }) },
         },
         { provide: MatSnackBar, useValue: { open: jest.fn() } },
+        {
+          provide: WEBAUTHN_CONFIG,
+          useValue: { relyingParty: { name: 'Demo', id: 'localhost' } },
+        },
       ],
     });
     const fixture = TestBed.createComponent(SupportPanel);

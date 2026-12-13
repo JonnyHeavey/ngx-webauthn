@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { WebAuthnService } from 'ngx-webauthn';
+import { WEBAUTHN_CONFIG, WebAuthnService } from 'ngx-webauthn';
 import { of, Subject } from 'rxjs';
 import { BackendClient } from '../state/backend-client';
 import { DemoStore } from '../state/demo.store';
@@ -42,6 +42,10 @@ describe('RegisterPanel', () => {
         },
         { provide: BackendClient, useValue: backend },
         { provide: MatSnackBar, useValue: snackBar },
+        {
+          provide: WEBAUTHN_CONFIG,
+          useValue: { relyingParty: { name: 'Demo', id: 'localhost' } },
+        },
       ],
     });
     const fixture = TestBed.createComponent(RegisterPanel);

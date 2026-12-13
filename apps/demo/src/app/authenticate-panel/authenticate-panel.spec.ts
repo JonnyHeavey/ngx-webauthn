@@ -5,6 +5,7 @@ import {
   CeremonyNotAllowedError,
   RemoteEndpointError,
   UnsupportedOperationError,
+  WEBAUTHN_CONFIG,
   WebAuthnService,
 } from 'ngx-webauthn';
 import { of, Subject, throwError } from 'rxjs';
@@ -60,6 +61,10 @@ describe('AuthenticatePanel', () => {
         },
         { provide: BackendClient, useValue: backend },
         { provide: MatSnackBar, useValue: snackBar },
+        {
+          provide: WEBAUTHN_CONFIG,
+          useValue: { relyingParty: { name: 'Demo', id: 'localhost' } },
+        },
       ],
     });
     const fixture = TestBed.createComponent(AuthenticatePanel);
@@ -130,7 +135,7 @@ describe('AuthenticatePanel', () => {
   it('in backend mode shows the rejection and no result or success message when the backend rejects', async () => {
     backend.verifyAuthentication.mockResolvedValue({
       verified: false,
-      error: 'Unknown credential',
+      error: 'Authentication could not be verified',
     });
     const { element, click, store } = await render();
     store.toggleMode();
@@ -141,7 +146,7 @@ describe('AuthenticatePanel', () => {
     expect(store.verifiedAuthentication()).toBeNull();
     expect(successShown()).toBe(false);
     expect(snackBar.open).toHaveBeenCalledWith(
-      'Authentication rejected by the backend: Unknown credential',
+      'Authentication rejected by the backend: Authentication could not be verified',
       'Close',
       expect.anything()
     );
@@ -188,6 +193,10 @@ describe('AuthenticatePanel', () => {
         },
         { provide: BackendClient, useValue: backend },
         { provide: MatSnackBar, useValue: snackBar },
+        {
+          provide: WEBAUTHN_CONFIG,
+          useValue: { relyingParty: { name: 'Demo', id: 'localhost' } },
+        },
       ],
     });
     const fixture = TestBed.createComponent(AuthenticatePanel);

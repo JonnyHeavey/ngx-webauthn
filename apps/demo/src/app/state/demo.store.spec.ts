@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { WebAuthnService } from 'ngx-webauthn';
+import { WEBAUTHN_CONFIG, WebAuthnService } from 'ngx-webauthn';
 import { of } from 'rxjs';
 import { BackendClient } from './backend-client';
 import { DemoStore, StoredCredential } from './demo.store';
@@ -49,6 +49,10 @@ describe('DemoStore', () => {
         },
         { provide: BackendClient, useValue: backend },
         { provide: MatSnackBar, useValue: snackBar },
+        {
+          provide: WEBAUTHN_CONFIG,
+          useValue: { relyingParty: { name: 'Demo', id: 'rp.example.com' } },
+        },
       ],
     });
     return TestBed.inject(DemoStore);
@@ -399,7 +403,7 @@ describe('DemoStore', () => {
     it('sets no authentication success state when the backend rejects, and shows the reason', async () => {
       backend.verifyAuthentication.mockResolvedValue({
         verified: false,
-        error: 'Unknown credential',
+        error: 'Authentication could not be verified',
       });
       const store = createStore();
 
@@ -408,7 +412,26 @@ describe('DemoStore', () => {
       expect(verified).toBe(false);
       expect(store.verifiedAuthentication()).toBeNull();
       expect(snackBar.open).toHaveBeenCalledWith(
-        'Authentication rejected by the backend: Unknown credential',
+        'Authentication rejected by the backend: Authentication could not be verified',
+        'Close',
+        expect.objectContaining({ panelClass: ['error-snackbar'] })
+      );
+    });
+
+    it('explains an unknown credential: the passkey is on the authenticator, the backend has no record of it, and what to do', async () => {
+      backend.verifyAuthentication.mockResolvedValue({
+        verified: false,
+        error: 'Unknown credential',
+      });
+      const store = createStore();
+
+      expect(await store.verifyAuthentication(authentication)).toBe(false);
+
+      expect(snackBar.open).toHaveBeenCalledWith(
+        'Authentication rejected by the backend: Unknown credential. ' +
+          'This passkey is on your authenticator, but this backend has no record of it: ' +
+          'the backend rejected its registration, or has restarted since (it keeps credentials in memory only). ' +
+          "Register again for a passkey it knows, and remove this one in your browser's or system's passkey manager if it is still offered.",
         'Close',
         expect.objectContaining({ panelClass: ['error-snackbar'] })
       );
@@ -423,6 +446,152 @@ describe('DemoStore', () => {
       expect(await store.verifyAuthentication(authentication)).toBe(false);
       expect(store.verifiedAuthentication()).toBeNull();
     });
+  });
+
+  describe('signalling an unknown credential to the browser', () => {
+    const registration = registrationResponse('cred-1');
+    const authentication = {
+      id: 'cred-1',
+    } as unknown as AuthenticationResponseJSON;
+    let signalUnknownCredential: jest.Mock;
+
+    function setPublicKeyCredential(value: unknown): void {
+      Object.defineProperty(globalThis, 'PublicKeyCredential', {
+        value,
+        configurable: true,
+        writable: true,
+      });
+    }
+
+    beforeEach(() => {
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      signalUnknownCredential = jest.fn().mockResolvedValue(undefined);
+      setPublicKeyCredential({ signalUnknownCredential });
+    });
+
+    afterEach(() => {
+      delete (globalThis as { PublicKeyCredential?: unknown })
+        .PublicKeyCredential;
+    });
+
+    it('signals the credential of a registration the backend rejects, with the configured rp id', async () => {
+      backend.verifyRegistration.mockResolvedValue({
+        verified: false,
+        error: 'Registration could not be verified',
+      });
+      const store = createStore();
+
+      await store.verifyRegistration(registration, 'bob');
+      await settle();
+
+      expect(signalUnknownCredential).toHaveBeenCalledWith({
+        rpId: 'rp.example.com',
+        credentialId: 'cred-1',
+      });
+    });
+
+    it('signals the credential of a sign-in the backend reports as unknown', async () => {
+      backend.verifyAuthentication.mockResolvedValue({
+        verified: false,
+        error: 'Unknown credential',
+      });
+      const store = createStore();
+
+      await store.verifyAuthentication(authentication);
+      await settle();
+
+      expect(signalUnknownCredential).toHaveBeenCalledWith({
+        rpId: 'rp.example.com',
+        credentialId: 'cred-1',
+      });
+    });
+
+    it.each([
+      ['a verified registration', () => undefined],
+      [
+        'a registration whose verify call fails, as the backend may have stored it',
+        () =>
+          backend.verifyRegistration.mockRejectedValue(
+            new TypeError('Failed to fetch')
+          ),
+      ],
+    ])('does not signal %s', async (_case, arrange) => {
+      arrange();
+      const store = createStore();
+
+      await store.verifyRegistration(registration, 'bob');
+      await settle();
+
+      expect(signalUnknownCredential).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a verified sign-in', { verified: true, username: 'alice' }],
+      [
+        'a sign-in rejected for another reason',
+        { verified: false, error: 'Authentication could not be verified' },
+      ],
+    ])('does not signal %s', async (_case, reply) => {
+      backend.verifyAuthentication.mockResolvedValue(reply);
+      const store = createStore();
+
+      await store.verifyAuthentication(authentication);
+      await settle();
+
+      expect(signalUnknownCredential).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['has no PublicKeyCredential', undefined],
+      ['has no Signal API', {}],
+    ])(
+      'shows only the rejection when the browser %s',
+      async (_case, publicKeyCredential) => {
+        setPublicKeyCredential(publicKeyCredential);
+        backend.verifyAuthentication.mockResolvedValue({
+          verified: false,
+          error: 'Unknown credential',
+        });
+        const store = createStore();
+
+        expect(await store.verifyAuthentication(authentication)).toBe(false);
+        await settle();
+
+        expect(snackBar.open).toHaveBeenCalledTimes(1);
+      }
+    );
+
+    it.each([
+      ['rejects', () => Promise.reject(new TypeError('Invalid rpId'))],
+      [
+        'throws',
+        () => {
+          throw new TypeError('Invalid rpId');
+        },
+      ],
+    ])(
+      'shows only the rejection when the signal %s',
+      async (_case, behaviour) => {
+        signalUnknownCredential.mockImplementation(behaviour);
+        backend.verifyRegistration.mockResolvedValue({
+          verified: false,
+          error: 'Registration could not be verified',
+        });
+        const store = createStore();
+
+        expect(await store.verifyRegistration(registration, 'bob')).toBe(false);
+        await settle();
+
+        expect(signalUnknownCredential).toHaveBeenCalled();
+        expect(snackBar.open).toHaveBeenCalledTimes(1);
+        expect(snackBar.open).toHaveBeenCalledWith(
+          'Registration rejected by the backend: Registration could not be verified',
+          'Close',
+          expect.anything()
+        );
+      }
+    );
   });
 
   describe('server challenge', () => {

@@ -8,6 +8,8 @@ An Angular Material app that calls the `ngx-webauthn` library. It runs in two mo
 
 **Backend mode** is offered on localhost. The demo asks the demo backend (`apps/webauthn-backend`, at `http://localhost:3001`) for the options, runs the ceremony, and posts the response back. The demo shows success, and the username the backend names on sign-in, only after the backend verifies the response: the challenge, origin and relying party id, and on sign-in the signature. A rejection shows the backend's reason and no success message. The backend keeps its credentials in memory, so a restart clears them.
 
+The browser creates a passkey before the backend verifies it, so a rejected registration, or a backend restart, leaves a passkey on the authenticator that the backend does not know. The browser may still offer it for sign-in, and the backend then rejects it as an unknown credential; the demo says why and suggests registering again and removing the passkey in the browser's or system's passkey manager. Where the browser has the WebAuthn Signal API, the demo also calls `PublicKeyCredential.signalUnknownCredential` with the relying party id from `app.config.ts` and the credential id, after a rejected registration and after an unknown-credential sign-in, so that the browser can remove that passkey. Where the browser does not have it, or refuses the signal, the demo does nothing more.
+
 In backend mode the demo checks `GET /api/health` on entry and every 30 seconds, and stops when you leave the mode. The status reads "Checking backend" until the first reply, then "Backend Connected", or "Backend Disconnected" once a check has failed. Local simulation makes no health requests.
 
 ## Run it
