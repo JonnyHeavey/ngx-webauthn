@@ -35,12 +35,11 @@ import {
   InvalidOptionsError,
   InvalidRemoteOptionsError,
   RemoteEndpointError,
-  SecurityError,
-  TimeoutError,
   UnsupportedOperationError,
-  UserCancelledError,
   WebAuthnError,
   WebAuthnErrorType,
+  WebAuthnTimeoutError,
+  toWebAuthnError,
 } from '../errors/webauthn.errors';
 
 import { WEBAUTHN_CONFIG } from '../model/service-config';
@@ -248,10 +247,11 @@ export class WebAuthnService {
    *
    * @throws {UnsupportedOperationError} When WebAuthn is not supported
    * @throws {InvalidOptionsError} When provided options are invalid
-   * @throws {UserCancelledError} When user cancels the registration
-   * @throws {AuthenticatorError} When authenticator encounters an error
-   * @throws {TimeoutError} When the operation times out
-   * @throws {SecurityError} When a security violation occurs
+   * @throws {CeremonyNotAllowedError} When the user dismisses the prompt, the operation times out, or a policy blocks it
+   * @throws {CeremonyAbortedError} When the browser aborts the operation
+   * @throws {AuthenticatorError} When the authenticator already holds a credential for the account, or reports an error
+   * @throws {WebAuthnTimeoutError} When the browser reports a timeout
+   * @throws {WebAuthnSecurityError} When a security violation occurs
    *
    * @example
    * ```typescript
@@ -261,8 +261,8 @@ export class WebAuthnService {
    *     console.log('Registration successful:', response.id);
    *   },
    *   error: (error) => {
-   *     if (error instanceof UserCancelledError) {
-   *       console.log('User cancelled registration');
+   *     if (error instanceof CeremonyNotAllowedError) {
+   *       console.log('The browser did not allow the registration');
    *     }
    *   }
    * });
@@ -306,7 +306,7 @@ export class WebAuthnService {
         }
         return toRegistrationJSON(credential);
       }),
-      catchError((error) => this.handleWebAuthnError(error))
+      catchError((error) => throwError(() => toWebAuthnError(error, 'create')))
     );
   }
 
@@ -325,10 +325,11 @@ export class WebAuthnService {
    *
    * @throws {UnsupportedOperationError} When WebAuthn is not supported
    * @throws {InvalidOptionsError} When provided options are invalid
-   * @throws {UserCancelledError} When user cancels the authentication
-   * @throws {AuthenticatorError} When authenticator encounters an error
-   * @throws {TimeoutError} When the operation times out
-   * @throws {SecurityError} When a security violation occurs
+   * @throws {CeremonyNotAllowedError} When the user dismisses the prompt, the operation times out, or a policy blocks it
+   * @throws {CeremonyAbortedError} When the browser aborts the operation
+   * @throws {AuthenticatorError} When the authenticator reports an error
+   * @throws {WebAuthnTimeoutError} When the browser reports a timeout
+   * @throws {WebAuthnSecurityError} When a security violation occurs
    *
    * @example
    * ```typescript
@@ -338,8 +339,8 @@ export class WebAuthnService {
    *     console.log('Authentication successful:', response.credentialId);
    *   },
    *   error: (error) => {
-   *     if (error instanceof UserCancelledError) {
-   *       console.log('User cancelled authentication');
+   *     if (error instanceof CeremonyNotAllowedError) {
+   *       console.log('The browser did not allow the authentication');
    *     }
    *   }
    * });
@@ -383,7 +384,7 @@ export class WebAuthnService {
         }
         return toAuthenticationJSON(credential);
       }),
-      catchError((error) => this.handleWebAuthnError(error))
+      catchError((error) => throwError(() => toWebAuthnError(error, 'get')))
     );
   }
 
@@ -400,7 +401,7 @@ export class WebAuthnService {
    * arrives as an error on the Observable; the call itself does not throw.
    *
    * Errors: `InvalidOptionsError` when the registration endpoint is not
-   * configured; `RemoteEndpointError` when the request fails; `TimeoutError`
+   * configured; `RemoteEndpointError` when the request fails; `WebAuthnTimeoutError`
    * when it times out; `InvalidRemoteOptionsError` when the server's options
    * are not valid; the ceremony's own errors, unchanged.
    *
@@ -466,7 +467,7 @@ export class WebAuthnService {
    * arrives as an error on the Observable; the call itself does not throw.
    *
    * Errors: `InvalidOptionsError` when the authentication endpoint is not
-   * configured; `RemoteEndpointError` when the request fails; `TimeoutError`
+   * configured; `RemoteEndpointError` when the request fails; `WebAuthnTimeoutError`
    * when it times out; `InvalidRemoteOptionsError` when the server's options
    * are not valid; the ceremony's own errors, unchanged.
    *
@@ -549,123 +550,13 @@ export class WebAuthnService {
     if (error instanceof RxTimeoutError) {
       return throwError(
         () =>
-          new TimeoutError(`The ${operation} options request timed out`, error)
+          new WebAuthnTimeoutError(
+            `The ${operation} options request timed out`,
+            error
+          )
       );
     }
 
     return throwError(() => error);
-  }
-
-  /**
-   * Central error handling dispatcher for WebAuthn operations.
-   * Routes different error types to specialized handlers for proper error classification.
-   *
-   * @param error The error to handle (can be DOMException, TypeError, or any other error)
-   * @returns Observable that throws an appropriate WebAuthnError subclass
-   * @private
-   */
-  private handleWebAuthnError(error: unknown): Observable<never> {
-    if (error instanceof WebAuthnError) {
-      return throwError(() => error);
-    }
-
-    if (error instanceof DOMException) {
-      return this.handleDOMException(error);
-    }
-
-    if (this.isJSONParsingError(error)) {
-      return this.handleJSONParsingError(error);
-    }
-
-    return this.handleUnknownError(error);
-  }
-
-  /**
-   * Handles DOMExceptions from the WebAuthn API using a mapping approach.
-   * Maps specific DOMException names to appropriate WebAuthnError subclasses.
-   *
-   * @param error The DOMException thrown by the WebAuthn API
-   * @returns Observable that throws an appropriate WebAuthnError subclass
-   * @private
-   */
-  private handleDOMException(error: DOMException): Observable<never> {
-    const errorMap: Record<string, () => WebAuthnError> = {
-      NotAllowedError: () => new UserCancelledError(error),
-      InvalidStateError: () =>
-        new AuthenticatorError('Invalid authenticator state', error),
-      NotSupportedError: () =>
-        new UnsupportedOperationError('Operation not supported', error),
-      SecurityError: () => new SecurityError('Security error occurred', error),
-      TimeoutError: () => new TimeoutError('Operation timed out', error),
-      EncodingError: () =>
-        new InvalidOptionsError('Encoding error in options', error),
-    };
-
-    const errorFactory = errorMap[error.name];
-    const webAuthnError = errorFactory
-      ? errorFactory()
-      : new WebAuthnError(
-          WebAuthnErrorType.UNKNOWN,
-          `Unknown WebAuthn error: ${error.message}`,
-          error
-        );
-
-    return throwError(() => webAuthnError);
-  }
-
-  /**
-   * Determines if an error is related to JSON parsing issues.
-   * Specifically checks for TypeError messages indicating JSON parsing failures.
-   *
-   * @param error The error to check
-   * @returns True if the error is a JSON parsing error, false otherwise
-   * @private
-   */
-  private isJSONParsingError(error: unknown): boolean {
-    return (
-      error instanceof TypeError &&
-      (error.message.includes('parseCreationOptionsFromJSON') ||
-        error.message.includes('parseRequestOptionsFromJSON'))
-    );
-  }
-
-  /**
-   * Handles JSON parsing errors specifically.
-   * These errors occur when invalid JSON format options are provided.
-   *
-   * @param error The TypeError from JSON parsing
-   * @returns Observable that throws an InvalidOptionsError
-   * @private
-   */
-  private handleJSONParsingError(error: unknown): Observable<never> {
-    // At this point we know it's a TypeError from isJSONParsingError check
-    return throwError(
-      () =>
-        new InvalidOptionsError(
-          'Invalid JSON options format',
-          error as TypeError
-        )
-    );
-  }
-
-  /**
-   * Handles any unexpected errors that don't fall into other categories.
-   * Provides a fallback for errors that aren't DOMExceptions or JSON parsing errors.
-   *
-   * @param error The unexpected error
-   * @returns Observable that throws a generic WebAuthnError
-   * @private
-   */
-  private handleUnknownError(error: unknown): Observable<never> {
-    const message =
-      error instanceof Error ? error.message : 'Unknown error occurred';
-    return throwError(
-      () =>
-        new WebAuthnError(
-          WebAuthnErrorType.UNKNOWN,
-          `Unexpected error: ${message}`,
-          error instanceof Error ? error : new Error(String(error))
-        )
-    );
   }
 }

@@ -16,12 +16,12 @@ import { MatTabsModule } from '@angular/material/tabs';
 import {
   AuthenticateConfig,
   AuthenticatorError,
+  CeremonyNotAllowedError,
   InvalidRemoteOptionsError,
   PresetName,
   RegisterConfig,
   RemoteEndpointError,
   UnsupportedOperationError,
-  UserCancelledError,
   WebAuthnError,
   WebAuthnService,
   WebAuthnSupport,
@@ -1802,8 +1802,8 @@ export class WebAuthnDemoComponent {
     } else if (error instanceof InvalidRemoteOptionsError) {
       errorMessage = `Invalid server response: ${error.message}`;
       duration = 7000;
-    } else if (error instanceof UserCancelledError) {
-      errorMessage = 'Operation was cancelled by the user';
+    } else if (error instanceof CeremonyNotAllowedError) {
+      errorMessage = 'The browser did not allow the operation';
       duration = 3000;
     } else if (error instanceof AuthenticatorError) {
       errorMessage += `: ${error.message}`;

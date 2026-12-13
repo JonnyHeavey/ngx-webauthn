@@ -109,6 +109,19 @@ describe('WebAuthnService registration response', () => {
         firstValueFrom(service.register(creationOptions))
       ).rejects.toBeInstanceOf(AuthenticatorError);
     });
+
+    it('maps InvalidStateError on create to the already-registered message', async () => {
+      fake.create.mockRejectedValue(
+        new DOMException('excluded', 'InvalidStateError')
+      );
+
+      await expect(
+        firstValueFrom(service.register(creationOptions))
+      ).rejects.toMatchObject({
+        message:
+          'Authenticator error: the authenticator already holds a credential for this account',
+      });
+    });
   });
 
   describe('registerRemote', () => {

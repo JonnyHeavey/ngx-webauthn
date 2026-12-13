@@ -8,12 +8,12 @@ import { Observable, firstValueFrom } from 'rxjs';
 
 import { useFakeCredentials } from '../../testing/fake-credentials';
 import {
+  CeremonyNotAllowedError,
   InvalidOptionsError,
   InvalidRemoteOptionsError,
   RemoteEndpointError,
-  TimeoutError,
   UnsupportedOperationError,
-  UserCancelledError,
+  WebAuthnTimeoutError,
 } from '../errors/webauthn.errors';
 import type { WebAuthnConfig } from '../model';
 import { WEBAUTHN_CONFIG, createWebAuthnConfig } from '../model/service-config';
@@ -147,7 +147,7 @@ describe('WebAuthnService remote methods', () => {
         }
       );
 
-      it('B6: a NotAllowedError during the ceremony arrives as UserCancelledError', async () => {
+      it('B6: a NotAllowedError during the ceremony arrives as CeremonyNotAllowedError', async () => {
         fake.create.mockRejectedValueOnce(
           new DOMException('dismissed', 'NotAllowedError')
         );
@@ -155,7 +155,7 @@ describe('WebAuthnService remote methods', () => {
 
         http.expectOne(REGISTRATION_URL).flush(creationOptions);
 
-        await expect(result).rejects.toBeInstanceOf(UserCancelledError);
+        await expect(result).rejects.toBeInstanceOf(CeremonyNotAllowedError);
       });
 
       it('errors with UnsupportedOperationError in a browser without WebAuthn', async () => {
@@ -262,7 +262,7 @@ describe('WebAuthnService remote methods', () => {
         expect(fake.get).not.toHaveBeenCalled();
       });
 
-      it('B6: a NotAllowedError during the ceremony arrives as UserCancelledError', async () => {
+      it('B6: a NotAllowedError during the ceremony arrives as CeremonyNotAllowedError', async () => {
         fake.get.mockRejectedValueOnce(
           new DOMException('dismissed', 'NotAllowedError')
         );
@@ -270,7 +270,7 @@ describe('WebAuthnService remote methods', () => {
 
         http.expectOne(AUTHENTICATION_URL).flush(requestOptions);
 
-        await expect(result).rejects.toBeInstanceOf(UserCancelledError);
+        await expect(result).rejects.toBeInstanceOf(CeremonyNotAllowedError);
       });
 
       it.each([
@@ -329,21 +329,21 @@ describe('WebAuthnService remote request timeout', () => {
 
   afterEach(() => http.verify());
 
-  it('registerRemote errors with TimeoutError when the options request is slow', async () => {
+  it('registerRemote errors with WebAuthnTimeoutError when the options request is slow', async () => {
     const error = await firstValueFrom(service.registerRemote({})).catch(
       (e: unknown) => e
     );
 
-    expect(error).toBeInstanceOf(TimeoutError);
+    expect(error).toBeInstanceOf(WebAuthnTimeoutError);
     expect(http.expectOne(REGISTRATION_URL).cancelled).toBe(true);
   });
 
-  it('authenticateRemote errors with TimeoutError when the options request is slow', async () => {
+  it('authenticateRemote errors with WebAuthnTimeoutError when the options request is slow', async () => {
     const error = await firstValueFrom(service.authenticateRemote()).catch(
       (e: unknown) => e
     );
 
-    expect(error).toBeInstanceOf(TimeoutError);
+    expect(error).toBeInstanceOf(WebAuthnTimeoutError);
     expect(http.expectOne(AUTHENTICATION_URL).cancelled).toBe(true);
   });
 });
@@ -415,6 +415,6 @@ describe('WebAuthnService remote methods without an endpoint', () => {
 
     await expect(
       firstValueFrom(service.registerRemote({}))
-    ).rejects.toBeInstanceOf(TimeoutError);
+    ).rejects.toBeInstanceOf(WebAuthnTimeoutError);
   });
 });

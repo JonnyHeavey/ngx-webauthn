@@ -118,6 +118,18 @@ describe('WebAuthnService authentication response', () => {
         firstValueFrom(service.authenticate(requestOptions))
       ).rejects.toBeInstanceOf(AuthenticatorError);
     });
+
+    it('maps InvalidStateError on get to the plain state message', async () => {
+      fake.get.mockRejectedValue(
+        new DOMException('state', 'InvalidStateError')
+      );
+
+      await expect(
+        firstValueFrom(service.authenticate(requestOptions))
+      ).rejects.toMatchObject({
+        message: 'Authenticator error: invalid authenticator state',
+      });
+    });
   });
 
   describe('authenticateRemote', () => {

@@ -26,16 +26,18 @@ export type {
 // Error types for enhanced error handling
 export {
   AuthenticatorError,
+  CeremonyAbortedError,
+  CeremonyNotAllowedError,
   InvalidOptionsError,
   InvalidRemoteOptionsError,
-  NetworkError,
   RemoteEndpointError,
-  SecurityError,
-  TimeoutError,
   UnsupportedOperationError,
-  UserCancelledError,
   WebAuthnError,
+  WebAuthnErrorType,
+  WebAuthnSecurityError,
+  WebAuthnTimeoutError,
 } from './lib/errors/webauthn.errors';
+export type { RemoteErrorContext } from './lib/errors/webauthn.errors';
 
 // Preset configurations
 export {
