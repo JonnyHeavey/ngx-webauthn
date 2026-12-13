@@ -12,6 +12,7 @@ import {
   InvalidRemoteOptionsError,
   RemoteEndpointError,
   TimeoutError,
+  UnsupportedOperationError,
   UserCancelledError,
 } from '../errors/webauthn.errors';
 import type { WebAuthnConfig } from '../model';
@@ -155,6 +156,16 @@ describe('WebAuthnService remote methods', () => {
         http.expectOne(REGISTRATION_URL).flush(creationOptions);
 
         await expect(result).rejects.toBeInstanceOf(UserCancelledError);
+      });
+
+      it('errors with UnsupportedOperationError in a browser without WebAuthn', async () => {
+        Reflect.deleteProperty(globalThis, 'PublicKeyCredential');
+        const result = firstValueFrom(service.registerRemote({}));
+
+        http.expectOne(REGISTRATION_URL).flush(creationOptions);
+
+        await expect(result).rejects.toBeInstanceOf(UnsupportedOperationError);
+        expect(fake.create).not.toHaveBeenCalled();
       });
 
       it('errors with RemoteEndpointError for a network failure', async () => {
