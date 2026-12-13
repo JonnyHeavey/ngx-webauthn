@@ -473,6 +473,26 @@ describe('backend routes', () => {
         expect(await credentialIdsOf('ada')).toEqual([kept.id]);
       });
 
+      it('two completions sent together: one is accepted, the other refused', async () => {
+        const first = authenticator.create(await registrationOptions('ada'));
+        const second = authenticator.create(await registrationOptions('ada'));
+
+        const results = await Promise.all([
+          verifyRegistration(first),
+          verifyRegistration(second),
+        ]);
+
+        const accepted = results.filter((res) => res.status === 200);
+        const refused = results.filter((res) => res.status !== 200);
+        expect(accepted).toHaveLength(1);
+        expect(refused).toHaveLength(1);
+        expectRejected(refused[0], /new registration options/);
+        const keptId = results[0].status === 200 ? first.id : second.id;
+        expect(await credentialIdsOf('ada')).toEqual([keptId]);
+        const res = await signInWithCredential(keptId);
+        expect(res.body).toEqual({ verified: true, username: 'ada' });
+      });
+
       it('fresh options carry the stored handle and their registration verifies', async () => {
         const first = await registrationOptions('ada');
         const second = await registrationOptions('ada');

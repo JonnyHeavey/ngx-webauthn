@@ -5,7 +5,7 @@ import type {
 } from '@simplewebauthn/server';
 import { Router, type Request, type RequestHandler } from 'express';
 import { randomBytes } from 'node:crypto';
-import type { ChallengeStore } from './challenge-store';
+import type { ChallengeRecord, ChallengeStore } from './challenge-store';
 import type { BackendConfig } from './config';
 import type { CredentialStore } from './credential-store';
 import {
@@ -33,6 +33,19 @@ export class HttpError extends Error {
 export function createRoutes(deps: RouteDeps): Router {
   const router = Router();
   const { config, challenges, credentials } = deps;
+
+  /** Refuses a registration whose handle is not the one its username's account already holds. */
+  function requireAccountHandle(
+    record: Extract<ChallengeRecord, { kind: 'registration' }>
+  ) {
+    const account = credentials.findUser(record.username);
+    if (account && !Buffer.from(account.userId).equals(record.userId)) {
+      throw new HttpError(
+        400,
+        'This registration was started before the username had an account. Ask for new registration options.'
+      );
+    }
+  }
 
   router.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
@@ -75,17 +88,14 @@ export function createRoutes(deps: RouteDeps): Router {
       if (!record) {
         throw new HttpError(400, REJECTED_CHALLENGE);
       }
-      const account = credentials.findUser(record.username);
-      if (account && !Buffer.from(account.userId).equals(record.userId)) {
-        throw new HttpError(
-          400,
-          'This registration was started before the username had an account. Ask for new registration options.'
-        );
-      }
+      requireAccountHandle(record);
       const result = await verifyRegistration(config, response, challenge);
       if (!result.verified) {
         throw new HttpError(400, 'Registration could not be verified');
       }
+      // No await between this check and the write: another registration for
+      // the username may have created the account while verification ran.
+      requireAccountHandle(record);
       credentials.addCredential(record, result.registrationInfo.credential);
       res.json({ verified: true });
     })
