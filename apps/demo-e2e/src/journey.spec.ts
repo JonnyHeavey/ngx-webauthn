@@ -22,7 +22,9 @@ test('registers through the backend and signs in', async ({
 
   await page.goto('/');
   await page.getByRole('button', { name: /Backend mode/ }).click();
-  await expect(page.getByText('Backend Connected')).toBeVisible();
+  await expect(
+    page.getByText('Backend Connected', { exact: true })
+  ).toBeVisible();
 
   await page.getByLabel('Username').first().fill('journey-user');
   await page.getByLabel('Display Name').fill('Journey User');
