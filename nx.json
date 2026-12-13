@@ -86,14 +86,18 @@
         "cwd": "workspaceRoot",
         "targetName": "lint"
       },
-      "include": ["apps/demo/**/*", "libs/ngx-webauthn/**/*"]
+      "include": [
+        "apps/demo/**/*",
+        "apps/webauthn-backend/**/*",
+        "libs/ngx-webauthn/**/*"
+      ]
     },
     {
       "plugin": "@nx/jest/plugin",
       "options": {
         "targetName": "test"
       },
-      "include": ["libs/ngx-webauthn/**/*"]
+      "include": ["apps/webauthn-backend/**/*", "libs/ngx-webauthn/**/*"]
     }
   ]
 }

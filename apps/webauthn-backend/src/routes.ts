@@ -1,0 +1,191 @@
+import type {
+  AuthenticationResponseJSON,
+  RegistrationResponseJSON,
+} from '@simplewebauthn/server';
+import { Router, type Request, type RequestHandler } from 'express';
+import { randomBytes } from 'node:crypto';
+import type { ChallengeStore } from './challenge-store';
+import type { BackendConfig } from './config';
+import type { CredentialStore } from './credential-store';
+import {
+  authenticationOptions,
+  readChallenge,
+  registrationOptions,
+  verifyAuthentication,
+  verifyRegistration,
+} from './webauthn';
+
+export interface RouteDeps {
+  config: BackendConfig;
+  challenges: ChallengeStore;
+  credentials: CredentialStore;
+}
+
+const REJECTED_CHALLENGE = 'Unknown, expired or already used challenge';
+
+export class HttpError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+export function createRoutes(deps: RouteDeps): Router {
+  const router = Router();
+  const { config, challenges, credentials } = deps;
+
+  router.get('/health', (_req, res) => {
+    res.json({ status: 'ok' });
+  });
+
+  router.post(
+    '/webauthn/register/options',
+    handler(async (req, res) => {
+      const body = readBody(req);
+      const username = readString(body['username'], 'username');
+      const displayName =
+        typeof body['displayName'] === 'string' && body['displayName']
+          ? body['displayName']
+          : username;
+      const existing = credentials.findUser(username);
+      const userId = existing?.userId ?? randomBytes(32);
+
+      const options = await registrationOptions(config, {
+        username,
+        displayName,
+        userId,
+        credentialIds: existing?.credentials.map((c) => c.id) ?? [],
+      });
+      challenges.issue(options.challenge, {
+        kind: 'registration',
+        username,
+        displayName,
+        userId,
+      });
+      res.json(options);
+    })
+  );
+
+  router.post(
+    '/webauthn/register/verify',
+    handler(async (req, res) => {
+      const response = readResponse<RegistrationResponseJSON>(req);
+      const challenge = readChallenge(response);
+      const record = challenges.consume(challenge, 'registration');
+      if (!record) {
+        throw new HttpError(400, REJECTED_CHALLENGE);
+      }
+      const result = await verifyRegistration(config, response, challenge);
+      if (!result.verified) {
+        throw new HttpError(400, 'Registration could not be verified');
+      }
+      credentials.addCredential(record, result.registrationInfo.credential);
+      res.json({ verified: true });
+    })
+  );
+
+  router.post(
+    '/webauthn/authenticate/options',
+    handler(async (req, res) => {
+      const body = readBody(req);
+      const username =
+        typeof body['username'] === 'string' ? body['username'] : undefined;
+      const user = username ? credentials.findUser(username) : undefined;
+
+      const options = await authenticationOptions(
+        config,
+        user?.credentials.map((c) => c.id) ?? []
+      );
+      challenges.issue(options.challenge, { kind: 'authentication' });
+      res.json(options);
+    })
+  );
+
+  router.post(
+    '/webauthn/authenticate/verify',
+    handler(async (req, res) => {
+      const response = readResponse<AuthenticationResponseJSON>(req);
+      const challenge = readChallenge(response);
+      if (!challenges.consume(challenge, 'authentication')) {
+        throw new HttpError(400, REJECTED_CHALLENGE);
+      }
+      const found = credentials.findCredential(response.id);
+      if (!found) {
+        throw new HttpError(400, 'Unknown credential');
+      }
+      const result = await verifyAuthentication(
+        config,
+        response,
+        challenge,
+        found.credential
+      );
+      if (!result.verified) {
+        throw new HttpError(400, 'Authentication could not be verified');
+      }
+      found.credential.counter = result.authenticationInfo.newCounter;
+      res.json({ verified: true, username: found.user.username });
+    })
+  );
+
+  return router;
+}
+
+/**
+ * Express 4 does not catch rejected promises; this passes them to the error
+ * handler. Whatever a verify route throws, including a malformed response
+ * body, reaches the client as 400 `{ verified: false }`.
+ */
+function handler(
+  fn: (req: Request, res: Parameters<RequestHandler>[1]) => Promise<void>
+): RequestHandler {
+  return (req, res, next) => {
+    fn(req, res).catch((error: unknown) => {
+      if (req.path.endsWith('/verify') && !(error instanceof HttpError)) {
+        next(
+          new HttpError(
+            400,
+            error instanceof Error ? error.message : 'Invalid response'
+          )
+        );
+        return;
+      }
+      next(error);
+    });
+  };
+}
+
+function readBody(req: Request): Record<string, unknown> {
+  if (
+    typeof req.body !== 'object' ||
+    req.body === null ||
+    Array.isArray(req.body)
+  ) {
+    throw new HttpError(400, 'Request body must be a JSON object');
+  }
+  return req.body as Record<string, unknown>;
+}
+
+function readString(value: unknown, name: string): string {
+  if (typeof value !== 'string' || value === '') {
+    throw new HttpError(400, `${name} is required`);
+  }
+  return value;
+}
+
+function readResponse<
+  T extends { id: string; response: { clientDataJSON: string } }
+>(req: Request): T {
+  const response = readBody(req)['response'];
+  if (
+    typeof response !== 'object' ||
+    response === null ||
+    typeof (response as { id?: unknown }).id !== 'string' ||
+    typeof (response as { response?: { clientDataJSON?: unknown } }).response
+      ?.clientDataJSON !== 'string'
+  ) {
+    throw new HttpError(
+      400,
+      'response must be a WebAuthn credential in JSON form'
+    );
+  }
+  return response as T;
+}
