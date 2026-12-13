@@ -52,6 +52,10 @@ import { WEBAUTHN_CONFIG } from '../model/service-config';
 // Import consolidated utility functions
 import { encodeBase64url } from '../ceremony/base64url';
 import {
+  parseCreationOptions,
+  parseRequestOptions,
+} from '../ceremony/credential-json';
+import {
   getSupportedTransports,
   isPublicKeyCredential,
   isWebAuthnSupported,
@@ -207,8 +211,9 @@ export class WebAuthnService {
    * Registers a new WebAuthn credential.
    *
    * Takes the browser's creation options, native or JSON. Options whose
-   * `challenge` is a string are JSON and go through the browser's parser;
-   * any other options go to `navigator.credentials.create()` as they are.
+   * `challenge` is a string are JSON and go through the browser's parser,
+   * or the library's own conversion where the browser has no parser; any
+   * other options go to `navigator.credentials.create()` as they are.
    * The service adds no defaults to them. To start from a preset, build the
    * options with `buildRegistrationOptions`.
    *
@@ -251,32 +256,34 @@ export class WebAuthnService {
       );
     }
 
+    let publicKey: PublicKeyCredentialCreationOptions;
     try {
-      const parsedOptions = this.parseRegistrationOptions(options);
-
-      return from(
-        navigator.credentials.create({ publicKey: parsedOptions })
-      ).pipe(
-        map((credential) => this.processRegistrationResult(credential)),
-        catchError((error) => this.handleWebAuthnError(error))
-      );
+      publicKey = isJSONForm<PublicKeyCredentialCreationOptionsJSON>(options)
+        ? parseCreationOptions(options)
+        : options;
     } catch (error) {
       return throwError(
         () =>
           new InvalidOptionsError(
-            'Failed to process registration input',
+            'JSON creation options could not be parsed',
             error as Error
           )
       );
     }
+
+    return from(navigator.credentials.create({ publicKey })).pipe(
+      map((credential) => this.processRegistrationResult(credential)),
+      catchError((error) => this.handleWebAuthnError(error))
+    );
   }
 
   /**
    * Authenticates a user with an existing WebAuthn credential.
    *
    * Takes the browser's request options, native or JSON. Options whose
-   * `challenge` is a string are JSON and go through the browser's parser;
-   * any other options go to `navigator.credentials.get()` as they are.
+   * `challenge` is a string are JSON and go through the browser's parser,
+   * or the library's own conversion where the browser has no parser; any
+   * other options go to `navigator.credentials.get()` as they are.
    * The service adds no defaults to them. To start from a preset, build the
    * options with `buildAuthenticationOptions`.
    *
@@ -319,22 +326,25 @@ export class WebAuthnService {
       );
     }
 
+    let publicKey: PublicKeyCredentialRequestOptions;
     try {
-      const parsedOptions = this.parseAuthenticationOptions(options);
-
-      return from(navigator.credentials.get({ publicKey: parsedOptions })).pipe(
-        map((credential) => this.processAuthenticationResult(credential)),
-        catchError((error) => this.handleWebAuthnError(error))
-      );
+      publicKey = isJSONForm<PublicKeyCredentialRequestOptionsJSON>(options)
+        ? parseRequestOptions(options)
+        : options;
     } catch (error) {
       return throwError(
         () =>
           new InvalidOptionsError(
-            'Failed to process authentication input',
+            'JSON request options could not be parsed',
             error as Error
           )
       );
     }
+
+    return from(navigator.credentials.get({ publicKey })).pipe(
+      map((credential) => this.processAuthenticationResult(credential)),
+      catchError((error) => this.handleWebAuthnError(error))
+    );
   }
 
   /**
@@ -507,44 +517,6 @@ export class WebAuthnService {
           error
         )
     );
-  }
-
-  /**
-   * Turns creation options into native options for the browser API.
-   * JSON options go through the browser's parser; native options are
-   * returned as they are.
-   *
-   * @param options Creation options in either native or JSON format
-   * @returns Native PublicKeyCredentialCreationOptions for the browser API
-   * @private
-   */
-  private parseRegistrationOptions(
-    options:
-      | PublicKeyCredentialCreationOptions
-      | PublicKeyCredentialCreationOptionsJSON
-  ): PublicKeyCredentialCreationOptions {
-    return isJSONForm<PublicKeyCredentialCreationOptionsJSON>(options)
-      ? PublicKeyCredential.parseCreationOptionsFromJSON(options)
-      : options;
-  }
-
-  /**
-   * Turns request options into native options for the browser API.
-   * JSON options go through the browser's parser; native options are
-   * returned as they are.
-   *
-   * @param options Request options in either native or JSON format
-   * @returns Native PublicKeyCredentialRequestOptions for the browser API
-   * @private
-   */
-  private parseAuthenticationOptions(
-    options:
-      | PublicKeyCredentialRequestOptions
-      | PublicKeyCredentialRequestOptionsJSON
-  ): PublicKeyCredentialRequestOptions {
-    return isJSONForm<PublicKeyCredentialRequestOptionsJSON>(options)
-      ? PublicKeyCredential.parseRequestOptionsFromJSON(options)
-      : options;
   }
 
   /**

@@ -46,6 +46,11 @@ describe('WebAuthnService options input', () => {
     preset: 'passkey',
   };
 
+  /** 'Y2hhbGxlbmdl' decoded: the bytes of "challenge". */
+  const CHALLENGE_BYTES = new Uint8Array([
+    0x63, 0x68, 0x61, 0x6c, 0x6c, 0x65, 0x6e, 0x67, 0x65,
+  ]).buffer;
+
   function publicKeyPassedToGet(): PublicKeyCredentialRequestOptions {
     const options = fake.get.mock.calls[0][0];
     if (!options?.publicKey) {
@@ -121,6 +126,99 @@ describe('WebAuthnService options input', () => {
       expect(fake.create.mock.calls[0][0]?.publicKey).toBe(
         parse?.mock.results[0].value
       );
+    });
+  });
+
+  describe('B8: JSON options work where the browser has no JSON parser', () => {
+    beforeEach(() => {
+      delete fake.PublicKeyCredential.parseCreationOptionsFromJSON;
+      delete fake.PublicKeyCredential.parseRequestOptionsFromJSON;
+    });
+
+    it('reports WebAuthn as supported', () => {
+      expect(service.isSupported()).toBe(true);
+    });
+
+    it('register(json) reaches create() with binary fields', async () => {
+      const options: PublicKeyCredentialCreationOptionsJSON = {
+        rp: { name: 'Server RP' },
+        user: { id: 'AQIDBA', name: 'alice', displayName: 'Alice' },
+        challenge: 'Y2hhbGxlbmdl',
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+        excludeCredentials: [{ type: 'public-key', id: 'BQYHCA' }],
+      };
+
+      await firstValueFrom(service.register(options));
+
+      expect(fake.create).toHaveBeenCalledTimes(1);
+      expect(fake.create.mock.calls[0][0]?.publicKey).toEqual({
+        rp: { name: 'Server RP' },
+        user: {
+          id: new Uint8Array([1, 2, 3, 4]).buffer,
+          name: 'alice',
+          displayName: 'Alice',
+        },
+        challenge: CHALLENGE_BYTES,
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+        excludeCredentials: [
+          { type: 'public-key', id: new Uint8Array([5, 6, 7, 8]).buffer },
+        ],
+      });
+    });
+
+    it('authenticate(json) reaches get() with binary fields', async () => {
+      const options: PublicKeyCredentialRequestOptionsJSON = {
+        challenge: 'Y2hhbGxlbmdl',
+        allowCredentials: [{ type: 'public-key', id: 'BQYHCA' }],
+      };
+
+      await firstValueFrom(service.authenticate(options));
+
+      expect(fake.get).toHaveBeenCalledTimes(1);
+      expect(publicKeyPassedToGet()).toEqual({
+        challenge: CHALLENGE_BYTES,
+        allowCredentials: [
+          { type: 'public-key', id: new Uint8Array([5, 6, 7, 8]).buffer },
+        ],
+      });
+    });
+  });
+
+  describe.each([
+    ['with', () => undefined],
+    [
+      'without',
+      () => {
+        delete fake.PublicKeyCredential.parseCreationOptionsFromJSON;
+        delete fake.PublicKeyCredential.parseRequestOptionsFromJSON;
+      },
+    ],
+  ])('a malformed JSON field, %s the browser parser', (_, setUp) => {
+    beforeEach(setUp);
+
+    it('register gives InvalidOptionsError and does not call create()', async () => {
+      const options: PublicKeyCredentialCreationOptionsJSON = {
+        rp: { name: 'Server RP' },
+        user: { id: 'not base64url!', name: 'alice', displayName: 'Alice' },
+        challenge: 'Y2hhbGxlbmdl',
+        pubKeyCredParams: [],
+      };
+
+      await expect(firstValueFrom(service.register(options))).rejects.toThrow(
+        InvalidOptionsError
+      );
+      expect(fake.create).not.toHaveBeenCalled();
+    });
+
+    it('authenticate gives InvalidOptionsError and does not call get()', async () => {
+      const options: PublicKeyCredentialRequestOptionsJSON = {
+        challenge: 'not base64url!',
+      };
+
+      await expect(
+        firstValueFrom(service.authenticate(options))
+      ).rejects.toThrow(InvalidOptionsError);
+      expect(fake.get).not.toHaveBeenCalled();
     });
   });
 
