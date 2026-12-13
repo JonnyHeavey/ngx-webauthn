@@ -51,3 +51,6 @@ Thumbs.db
 .env
 
 .specstory
+
+# Claude playbook working files
+specs/tickets/
