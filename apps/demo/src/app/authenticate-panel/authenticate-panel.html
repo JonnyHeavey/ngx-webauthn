@@ -9,7 +9,24 @@
     </mat-card-subtitle>
   </mat-card-header>
   <mat-card-content>
-    @if (store.storedCredentials().length === 0) {
+    @if (autofillAvailable()) {
+    <div class="autofill">
+      <h3>Sign in with a passkey</h3>
+      <p>
+        Focus the field: the browser offers the passkeys it holds for this site.
+        Pick one to sign in without pressing a button.
+      </p>
+      <mat-form-field appearance="outline">
+        <mat-label>Username</mat-label>
+        <input
+          matInput
+          name="autofillUsername"
+          autocomplete="username webauthn"
+        />
+        <mat-icon matSuffix>key</mat-icon>
+      </mat-form-field>
+    </div>
+    } @if (store.storedCredentials().length === 0) {
     <div class="no-credentials">
       <mat-icon>info</mat-icon>
       <p>No credentials available. Please register a credential first.</p>

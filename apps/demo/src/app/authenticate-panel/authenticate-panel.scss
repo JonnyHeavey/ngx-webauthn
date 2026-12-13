@@ -33,3 +33,18 @@ mat-spinner {
   display: inline-flex !important;
   align-items: center !important;
 }
+
+.autofill {
+  margin-bottom: 20px;
+  padding: 20px;
+  background: #f9f9f9;
+  border-radius: 8px;
+}
+
+.autofill h3 {
+  margin-top: 0;
+}
+
+.autofill mat-form-field {
+  width: 100%;
+}
