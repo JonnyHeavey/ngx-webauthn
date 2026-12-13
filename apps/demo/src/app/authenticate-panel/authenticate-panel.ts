@@ -51,11 +51,14 @@ export class AuthenticatePanel {
 
   /**
    * Whether an autofill request may run. Being available and idle is not
-   * enough to start one: the visitor must also have the field focused.
+   * enough to start one: the visitor must also have the field focused. In
+   * backend mode the backend must also be confirmed healthy, so that a request
+   * the visitor did not ask for never reaches a backend that may be down.
    */
   private readonly autofillAllowed = computed(
     () =>
       this.autofillAvailable() &&
+      (!this.store.isBackend() || this.store.backendConnected()) &&
       !this.store.isAuthenticating() &&
       !this.store.isRegistering() &&
       !this.store.isDirectRegistering() &&
@@ -64,6 +67,11 @@ export class AuthenticatePanel {
 
   /** Why the last autofill request failed, shown under the field. */
   protected readonly autofillProblem = signal<string | null>(null);
+
+  /** Tells the visitor why no request runs while the backend is unconfirmed. */
+  protected readonly autofillWaitingForBackend = computed(
+    () => this.store.isBackend() && !this.store.backendConnected()
+  );
 
   private autofillFieldFocused = false;
   private autofillRequest = Subscription.EMPTY;

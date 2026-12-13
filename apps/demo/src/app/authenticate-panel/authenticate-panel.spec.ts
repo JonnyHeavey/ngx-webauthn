@@ -7,7 +7,7 @@ import {
   UnsupportedOperationError,
   WebAuthnService,
 } from 'ngx-webauthn';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { BackendClient } from '../state/backend-client';
 import { DemoStore } from '../state/demo.store';
 import { AuthenticatePanel } from './authenticate-panel';
@@ -469,6 +469,115 @@ describe('AuthenticatePanel', () => {
       await focus();
 
       expect(requests).toHaveLength(0);
+    });
+
+    describe('in backend mode while the backend is not confirmed healthy', () => {
+      /** Switches to backend mode with a health check that never replies. */
+      async function renderChecking() {
+        backend.health.mockReturnValue(new Promise(() => undefined));
+        const rendered = await renderAutofill();
+        rendered.store.toggleMode();
+        await settle(rendered.fixture);
+        return rendered;
+      }
+
+      /** Switches to backend mode with the backend down. */
+      async function renderDown() {
+        backend.health.mockRejectedValue(new Error('down'));
+        const rendered = await renderAutofill();
+        rendered.store.toggleMode();
+        await settle(rendered.fixture);
+        return rendered;
+      }
+
+      it('starts no request, and asks the backend for nothing, when the field is focused while the status is checking', async () => {
+        const { store, focus } = await renderChecking();
+        expect(store.backendStatus()).toBe('checking');
+
+        await focus();
+
+        expect(service.authenticateRemote).not.toHaveBeenCalled();
+      });
+
+      it('starts no request, and asks the backend for nothing, when the field is focused while the backend is disconnected', async () => {
+        const { store, focus } = await renderDown();
+        expect(store.backendStatus()).toBe('disconnected');
+
+        await focus();
+
+        expect(service.authenticateRemote).not.toHaveBeenCalled();
+        expect(backend.verifyAuthentication).not.toHaveBeenCalled();
+      });
+
+      it('starts the request once the backend is confirmed healthy while the field has focus', async () => {
+        const { fixture, store, focus } = await renderDown();
+        await focus();
+        expect(service.authenticateRemote).not.toHaveBeenCalled();
+
+        backend.health.mockResolvedValue({ status: 'ok' });
+        store.checkBackendConnection();
+        await settle(fixture);
+
+        expect(service.authenticateRemote).toHaveBeenCalledTimes(1);
+        expect(requests[0].observed).toBe(true);
+      });
+
+      it('cancels the pending request when the backend stops being confirmed healthy, and starts none while it is down', async () => {
+        const { fixture, store, focus } = await renderAutofill();
+        store.toggleMode();
+        await settle(fixture);
+        await focus();
+        expect(requests[0].observed).toBe(true);
+
+        backend.health.mockRejectedValue(new Error('down'));
+        store.checkBackendConnection();
+        await settle(fixture);
+
+        expect(requests[0].observed).toBe(false);
+        expect(requests).toHaveLength(1);
+      });
+
+      it('tells the visitor under the field that autofill waits for the backend', async () => {
+        const { element, fixture, store } = await renderDown();
+        expect(element.querySelector('mat-hint')?.textContent).toContain(
+          'once the backend is connected'
+        );
+
+        backend.health.mockResolvedValue({ status: 'ok' });
+        store.checkBackendConnection();
+        await settle(fixture);
+
+        expect(element.querySelector('mat-hint')).toBeNull();
+      });
+
+      it('leaves the error of the action the user took, with no autofill request or error after it', async () => {
+        const { fixture, element, store, focus, click } = await renderDown();
+        await focus();
+        service.authenticateRemote.mockReturnValue(
+          throwError(
+            () =>
+              new RemoteEndpointError('authentication request failed', {
+                url: '/api/webauthn/authenticate/options',
+                method: 'POST',
+                operation: 'authentication',
+              })
+          )
+        );
+
+        await click();
+        await settle(fixture);
+
+        expect(service.authenticateRemote).toHaveBeenCalledTimes(1);
+        expect(service.authenticateRemote.mock.calls[0][1]).toBeUndefined();
+        const errors = snackBar.open.mock.calls.filter(([, , config]) =>
+          config?.panelClass?.includes('error-snackbar')
+        );
+        expect(errors).toHaveLength(1);
+        expect(errors[0][0]).toContain('authentication request failed');
+        expect(snackBar.open.mock.calls.at(-1)).toBe(errors[0]);
+        expect(element.textContent).not.toContain('Passkey autofill failed');
+        expect(store.isAuthenticating()).toBe(false);
+      });
     });
 
     it('cancels the request when the panel is destroyed', async () => {

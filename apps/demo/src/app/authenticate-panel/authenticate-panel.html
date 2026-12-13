@@ -28,6 +28,10 @@
         <mat-icon matSuffix>key</mat-icon>
         @if (autofillProblem(); as problem) {
         <mat-hint>{{ problem }}</mat-hint>
+        } @else if (autofillWaitingForBackend()) {
+        <mat-hint
+          >Passkey autofill starts once the backend is connected.</mat-hint
+        >
         }
       </mat-form-field>
     </div>
