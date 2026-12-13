@@ -9,32 +9,17 @@ import { InjectionToken } from '@angular/core';
 import { DEFAULT_PUB_KEY_CRED_PARAMS } from '../presets/webauthn.presets';
 
 /**
- * Required relying party configuration
- */
-export interface RelyingPartyConfig {
-  /**
-   * Human-readable identifier for the Relying Party
-   * @example "ACME Corporation"
-   */
-  name: string;
-
-  /**
-   * A valid domain string that identifies the Relying Party on whose behalf a given registration or authentication ceremony is being performed
-   * @example "login.example.com" or "example.com"
-   */
-  id?: string;
-}
-
-/**
- * Configuration interface for WebAuthn service
- * Now includes required relying party information and advanced options
+ * Configuration of the WebAuthn service, given to `provideWebAuthn`.
  */
 export interface WebAuthnConfig {
   /**
-   * Required relying party information for WebAuthn operations
-   * This is critical for security - must be configured properly for production use
+   * The relying party. `name` is shown to the user; `id` is a domain string
+   * that scopes credentials, and when absent the browser uses the page's host.
+   * Set it deliberately for production: it decides which credentials a user
+   * can sign in with.
+   * @example { name: 'ACME Corporation', id: 'example.com' }
    */
-  relyingParty: RelyingPartyConfig;
+  relyingParty: PublicKeyCredentialRpEntity;
 
   /**
    * Default timeout for WebAuthn operations in milliseconds
@@ -112,19 +97,17 @@ export const WEBAUTHN_CONFIG = new InjectionToken<WebAuthnConfig>(
 );
 
 /**
- * Creates a complete WebAuthn configuration with required relying party information
- * @param relyingParty Required relying party configuration
- * @param overrides Optional configuration overrides
+ * Fills the defaults of a WebAuthn configuration. A value you set wins; a
+ * field that is missing or `undefined` takes the default.
+ * @param config Your configuration, with the required relying party
+ * @returns The configuration with every default filled
  */
-export function createWebAuthnConfig(
-  relyingParty: RelyingPartyConfig,
-  overrides?: Partial<Omit<WebAuthnConfig, 'relyingParty'>>
-): WebAuthnConfig {
-  return {
-    relyingParty,
-    ...DEFAULT_WEBAUTHN_CONFIG,
-    ...overrides,
-  };
+export function createWebAuthnConfig(config: WebAuthnConfig): WebAuthnConfig {
+  const given = Object.fromEntries(
+    Object.entries(config).filter(([, value]) => value !== undefined)
+  );
+
+  return { ...DEFAULT_WEBAUTHN_CONFIG, ...given } as WebAuthnConfig;
 }
 
 function deepFreeze<T extends object>(value: T): T {

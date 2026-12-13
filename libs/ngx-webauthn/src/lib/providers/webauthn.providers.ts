@@ -3,43 +3,37 @@
  * Modern Angular standalone provider function for WebAuthn service
  */
 
-import type { Provider } from '@angular/core';
-import { WebAuthnService } from '../services/webauthn.service';
-import type {
-  WebAuthnConfig,
-  RelyingPartyConfig,
-} from '../model/service-config';
+import type { EnvironmentProviders } from '@angular/core';
+import { makeEnvironmentProviders } from '@angular/core';
+import type { WebAuthnConfig } from '../model/service-config';
 import { WEBAUTHN_CONFIG, createWebAuthnConfig } from '../model/service-config';
 
 /**
- * Provides WebAuthn service with required relying party configuration
+ * Provides the WebAuthn configuration. `WebAuthnService` is `providedIn: 'root'`
+ * and reads this configuration, so the provider does not list the service.
  *
- * @param relyingParty Required relying party configuration
- * @param config Optional configuration overrides
- * @returns Array of providers for WebAuthn functionality
+ * @param config The configuration; `relyingParty` is required, every other
+ * field has a default
+ * @returns Environment providers for the application config or a route
  *
  * @example
  * ```typescript
- * // main.ts
- * bootstrapApplication(AppComponent, {
+ * // app.config.ts
+ * export const appConfig: ApplicationConfig = {
  *   providers: [
- *     provideWebAuthn(
- *       { name: 'My App', id: 'myapp.com' },
- *       { defaultTimeout: 30000 }
- *     )
- *   ]
- * });
+ *     provideWebAuthn({
+ *       relyingParty: { name: 'My App', id: 'myapp.com' },
+ *       defaultTimeout: 30000,
+ *     }),
+ *   ],
+ * };
  * ```
  */
-export function provideWebAuthn(
-  relyingParty: RelyingPartyConfig,
-  config: Partial<Omit<WebAuthnConfig, 'relyingParty'>> = {}
-): Provider[] {
-  return [
+export function provideWebAuthn(config: WebAuthnConfig): EnvironmentProviders {
+  return makeEnvironmentProviders([
     {
       provide: WEBAUTHN_CONFIG,
-      useValue: createWebAuthnConfig(relyingParty, config),
+      useValue: createWebAuthnConfig(config),
     },
-    WebAuthnService,
-  ];
+  ]);
 }

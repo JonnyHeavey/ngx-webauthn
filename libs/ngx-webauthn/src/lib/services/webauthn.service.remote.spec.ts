@@ -46,10 +46,10 @@ describe('WebAuthnService remote methods', () => {
       providers: [
         {
           provide: WEBAUTHN_CONFIG,
-          useValue: createWebAuthnConfig(
-            { name: 'Test App', id: 'example.com' },
-            remoteEndpoints ? { remoteEndpoints } : undefined
-          ),
+          useValue: createWebAuthnConfig({
+            relyingParty: { name: 'Test App', id: 'example.com' },
+            remoteEndpoints,
+          }),
         },
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
@@ -308,16 +308,16 @@ describe('WebAuthnService remote request timeout', () => {
       providers: [
         {
           provide: WEBAUTHN_CONFIG,
-          useValue: createWebAuthnConfig(
-            { name: 'Test App', id: 'example.com' },
-            {
+          useValue: createWebAuthnConfig({
+            relyingParty: { name: 'Test App', id: 'example.com' },
+            ...{
               remoteEndpoints: {
                 registration: REGISTRATION_URL,
                 authentication: AUTHENTICATION_URL,
                 requestOptions: { timeout: 5 },
               },
-            }
-          ),
+            },
+          }),
         },
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
@@ -357,10 +357,10 @@ describe('WebAuthnService remote methods without an endpoint', () => {
       providers: [
         {
           provide: WEBAUTHN_CONFIG,
-          useValue: createWebAuthnConfig(
-            { name: 'Test App', id: 'example.com' },
-            remoteEndpoints ? { remoteEndpoints } : undefined
-          ),
+          useValue: createWebAuthnConfig({
+            relyingParty: { name: 'Test App', id: 'example.com' },
+            remoteEndpoints,
+          }),
         },
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),

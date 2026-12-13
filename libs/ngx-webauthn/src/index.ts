@@ -7,10 +7,7 @@ export {
   WEBAUTHN_CONFIG,
   createWebAuthnConfig,
 } from './lib/model/service-config';
-export type {
-  RelyingPartyConfig,
-  WebAuthnConfig,
-} from './lib/model/service-config';
+export type { WebAuthnConfig } from './lib/model/service-config';
 
 // Providers
 export { provideWebAuthn } from './lib/providers/webauthn.providers';

@@ -13,10 +13,10 @@ describe('WebAuthnService', () => {
   let mockNavigator: any;
   let mockCredentials: any;
 
-  const testConfig: WebAuthnConfig = createWebAuthnConfig(
-    { name: 'Test App', id: 'test.example.com' },
-    { defaultTimeout: 30000 }
-  );
+  const testConfig: WebAuthnConfig = createWebAuthnConfig({
+    relyingParty: { name: 'Test App', id: 'test.example.com' },
+    defaultTimeout: 30000,
+  });
 
   beforeEach(() => {
     TestBed.configureTestingModule({

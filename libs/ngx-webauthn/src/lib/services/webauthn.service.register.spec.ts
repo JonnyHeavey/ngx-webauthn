@@ -59,10 +59,10 @@ describe('WebAuthnService registration response', () => {
       providers: [
         {
           provide: WEBAUTHN_CONFIG,
-          useValue: createWebAuthnConfig(
-            { name: 'Test App', id: 'example.com' },
-            { remoteEndpoints: { registration: REGISTRATION_URL } }
-          ),
+          useValue: createWebAuthnConfig({
+            relyingParty: { name: 'Test App', id: 'example.com' },
+            ...{ remoteEndpoints: { registration: REGISTRATION_URL } },
+          }),
         },
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),

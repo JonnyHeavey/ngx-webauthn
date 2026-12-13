@@ -20,13 +20,13 @@ describe('WebAuthnService options input', () => {
       providers: [
         {
           provide: WEBAUTHN_CONFIG,
-          useValue: createWebAuthnConfig(
-            { name: 'Test App', id: 'example.com' },
-            {
+          useValue: createWebAuthnConfig({
+            relyingParty: { name: 'Test App', id: 'example.com' },
+            ...{
               defaultTimeout: 30000,
               defaultAuthenticatorSelection: { userVerification: 'required' },
-            }
-          ),
+            },
+          }),
         },
         provideHttpClient(withXhr()),
       ],

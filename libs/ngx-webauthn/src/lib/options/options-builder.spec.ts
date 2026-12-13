@@ -218,7 +218,9 @@ describe('buildRegistrationOptions', () => {
     };
 
     it('should return the service default on the next call without an override', () => {
-      const config = createWebAuthnConfig({ name: 'Test App' });
+      const config = createWebAuthnConfig({
+        relyingParty: { name: 'Test App' },
+      });
 
       buildRegistrationOptions(
         registerConfig({ authenticatorSelection: override }),
@@ -232,7 +234,9 @@ describe('buildRegistrationOptions', () => {
     });
 
     it('should leave the default config objects unchanged and frozen', () => {
-      const config = createWebAuthnConfig({ name: 'Test App' });
+      const config = createWebAuthnConfig({
+        relyingParty: { name: 'Test App' },
+      });
 
       buildRegistrationOptions(
         registerConfig({ authenticatorSelection: override }),
@@ -258,7 +262,9 @@ describe('buildRegistrationOptions', () => {
     });
 
     it('should return options that do not share objects with the service config', () => {
-      const config = createWebAuthnConfig({ name: 'Test App' });
+      const config = createWebAuthnConfig({
+        relyingParty: { name: 'Test App' },
+      });
 
       const options = buildRegistrationOptions(registerConfig(), config);
 

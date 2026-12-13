@@ -5,7 +5,7 @@
  */
 
 // Service configuration
-export type { RelyingPartyConfig, WebAuthnConfig } from './service-config';
+export type { WebAuthnConfig } from './service-config';
 
 export {
   DEFAULT_WEBAUTHN_CONFIG,

@@ -40,31 +40,29 @@ export const appConfig: ApplicationConfig = {
     provideRouter(appRoutes),
     provideAnimationsAsync(),
     provideHttpClient(withFetch()),
-    provideWebAuthn(
-      {
+    provideWebAuthn({
+      relyingParty: {
         // Required: Human-readable name for your application
         name: 'WebAuthn Demo',
         // Dynamically set the RP ID based on the current hostname
         // This ensures the demo works on both localhost and GitHub Pages
         id: getRpId(),
       },
-      {
-        // Optional configuration overrides
-        defaultTimeout: 60000, // 60 seconds
-        // Remote endpoints configuration for backend integration
-        remoteEndpoints: {
-          registration: 'http://localhost:3001/api/webauthn/register/options',
-          authentication:
-            'http://localhost:3001/api/webauthn/authenticate/options',
-          requestOptions: {
-            timeout: 10000, // 10 seconds network timeout
-          },
+      // Optional configuration overrides
+      defaultTimeout: 60000, // 60 seconds
+      // Remote endpoints configuration for backend integration
+      remoteEndpoints: {
+        registration: 'http://localhost:3001/api/webauthn/register/options',
+        authentication:
+          'http://localhost:3001/api/webauthn/authenticate/options',
+        requestOptions: {
+          timeout: 10000, // 10 seconds network timeout
         },
-        // You can add more options here:
-        // defaultAuthenticatorSelection: { userVerification: 'preferred' },
-        // defaultAttestation: 'none',
-        // defaultAlgorithms: [custom algorithms]
-      }
-    ),
+      },
+      // You can add more options here:
+      // defaultAuthenticatorSelection: { userVerification: 'preferred' },
+      // defaultAttestation: 'none',
+      // defaultAlgorithms: [custom algorithms]
+    }),
   ],
 };
