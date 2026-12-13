@@ -44,7 +44,7 @@ A verify route answers a failure with status 400 and `{ "verified": false, "erro
 
 - The server generates every challenge and keeps it for `CHALLENGE_TTL_MS`. A verify route reads the challenge from the response's `clientDataJSON`, removes it from the store, and rejects the request when the challenge is unknown, expired, already used, or issued for the other ceremony. A challenge is used up even when the verification that follows fails.
 - Registration verifies the challenge, origin and RP id with `verifyRegistrationResponse`, requests no attestation (`none`), and stores the credential id, public key, counter and transports. A username that is registered again gets another credential under the same user handle.
-- The user handle is 32 random bytes, made when the username is first seen. It is not the username.
+- The user handle is 32 random bytes. The server makes it for a username with no stored credential, and keeps it with the user's first verified credential. It is not the username.
 - Authentication looks the credential up by `response.id`, then verifies the signature, challenge, origin, RP id and signature counter with `verifyAuthenticationResponse`, and stores the new counter. A counter that does not advance is rejected when the stored or the reported counter is non-zero.
 - With a known `username`, the authentication options list that user's credentials in `allowCredentials`. With none, or an unknown one, the list is empty and the browser offers any discoverable credential.
 - User verification is requested as `preferred` and is not required.
