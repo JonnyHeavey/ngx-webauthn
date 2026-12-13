@@ -99,9 +99,8 @@ function parseRemoteOptions<
 }
 
 /**
- * Enhanced Angular service for WebAuthn operations
- * Provides a clean abstraction over the WebAuthn API with RxJS observables
- * and enhanced error handling
+ * Runs WebAuthn registration and sign-in as cold Observables. See the file
+ * header for what it does.
  */
 @Injectable({
   providedIn: 'root',

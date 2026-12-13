@@ -22,7 +22,7 @@ export type {
   WebAuthnSupport,
 } from './lib/model';
 
-// Error types for enhanced error handling
+// Error classes
 export {
   AuthenticatorError,
   CeremonyAbortedError,
