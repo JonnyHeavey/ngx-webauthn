@@ -99,6 +99,9 @@ export function buildAuthenticationOptions(
       'allowCredentials'
     ),
   };
+  if (webAuthnConfig.relyingParty.id !== undefined) {
+    options.rpId = webAuthnConfig.relyingParty.id;
+  }
   if (config.extensions !== undefined) {
     options.extensions = config.extensions;
   }

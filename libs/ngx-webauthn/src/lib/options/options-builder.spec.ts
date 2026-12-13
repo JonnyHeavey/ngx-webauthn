@@ -386,6 +386,24 @@ describe('buildAuthenticationOptions', () => {
     expect(options.allowCredentials).toBeUndefined();
   });
 
+  describe('B4: authentication options carry the relying party id', () => {
+    it('should set rpId to relyingParty.id', () => {
+      const options = buildAuthenticationOptions(
+        authenticateConfig(),
+        serviceConfig({ relyingParty: { name: 'Test App', id: 'example.com' } })
+      );
+      expect(options.rpId).toBe('example.com');
+    });
+
+    it('should leave rpId absent when the relying party has no id', () => {
+      const options = buildAuthenticationOptions(
+        authenticateConfig(),
+        serviceConfig({ relyingParty: { name: 'Test App' } })
+      );
+      expect(options).not.toHaveProperty('rpId');
+    });
+  });
+
   it('should pass extensions through and omit them when not given', () => {
     const extensions = { appid: 'https://example.com' };
 
