@@ -444,6 +444,55 @@ describe('backend routes', () => {
       ).toEqual([]);
     });
 
+    describe('options issued before the username had an account', () => {
+      async function credentialIdsOf(username: string) {
+        const options = await authenticationOptions(username);
+        return (options.allowCredentials ?? []).map((c) => c.id);
+      }
+
+      async function signInWithCredential(credentialId: string) {
+        const res = await api
+          .post(`${API}/authenticate/options`)
+          .send({ credentialId });
+        expect(res.status).toBe(200);
+        return verifyAuthentication(authenticator.get(res.body));
+      }
+
+      it('the later completion is refused and stores no credential', async () => {
+        const first = await registrationOptions('ada');
+        const second = await registrationOptions('ada');
+        expect(first.user.id).not.toBe(second.user.id);
+        const kept = authenticator.create(second);
+        expect((await verifyRegistration(kept)).status).toBe(200);
+
+        expectRejected(
+          await verifyRegistration(authenticator.create(first)),
+          /new registration options/
+        );
+
+        expect(await credentialIdsOf('ada')).toEqual([kept.id]);
+      });
+
+      it('fresh options carry the stored handle and their registration verifies', async () => {
+        const first = await registrationOptions('ada');
+        const second = await registrationOptions('ada');
+        const kept = authenticator.create(second);
+        await verifyRegistration(kept);
+        await verifyRegistration(authenticator.create(first));
+
+        const fresh = await registrationOptions('ada');
+        const added = authenticator.create(fresh);
+
+        expect(fresh.user.id).toBe(second.user.id);
+        expect((await verifyRegistration(added)).status).toBe(200);
+        expect(await credentialIdsOf('ada')).toEqual([kept.id, added.id]);
+        for (const id of [kept.id, added.id]) {
+          const res = await signInWithCredential(id);
+          expect(res.body).toEqual({ verified: true, username: 'ada' });
+        }
+      });
+    });
+
     it('a body with no response', async () => {
       expectRejected(
         await api.post(`${API}/register/verify`).send({}),

@@ -75,6 +75,13 @@ export function createRoutes(deps: RouteDeps): Router {
       if (!record) {
         throw new HttpError(400, REJECTED_CHALLENGE);
       }
+      const account = credentials.findUser(record.username);
+      if (account && !Buffer.from(account.userId).equals(record.userId)) {
+        throw new HttpError(
+          400,
+          'This registration was started before the username had an account. Ask for new registration options.'
+        );
+      }
       const result = await verifyRegistration(config, response, challenge);
       if (!result.verified) {
         throw new HttpError(400, 'Registration could not be verified');
