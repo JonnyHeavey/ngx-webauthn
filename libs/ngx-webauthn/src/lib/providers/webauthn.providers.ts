@@ -10,11 +10,12 @@ import { WEBAUTHN_CONFIG, createWebAuthnConfig } from '../model/service-config';
 
 /**
  * Provides the WebAuthn configuration. `WebAuthnService` is `providedIn: 'root'`
- * and reads this configuration, so the provider does not list the service.
+ * and reads this configuration from the root injector, so provide it in the
+ * application's root providers. A route's providers do not reach the service.
  *
  * @param config The configuration; `relyingParty` is required, every other
  * field has a default
- * @returns Environment providers for the application config or a route
+ * @returns Environment providers for the application config
  *
  * @example
  * ```typescript
