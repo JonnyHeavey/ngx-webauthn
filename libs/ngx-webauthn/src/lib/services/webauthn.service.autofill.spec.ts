@@ -192,6 +192,88 @@ describe('WebAuthnService passkey autofill and support', () => {
     });
   });
 
+  describe('a conditional request where AbortSignal.any is missing', () => {
+    const original = Object.getOwnPropertyDescriptor(AbortSignal, 'any');
+
+    beforeEach(() => {
+      fake.get.mockImplementation(async (options) =>
+        options?.mediation === 'conditional'
+          ? pendingUntilAborted(options)
+          : fakeAuthenticationCredential()
+      );
+      Object.defineProperty(AbortSignal, 'any', {
+        value: undefined,
+        configurable: true,
+        writable: true,
+      });
+    });
+
+    afterEach(() => {
+      if (original) {
+        Object.defineProperty(AbortSignal, 'any', original);
+      }
+    });
+
+    it('errors with CeremonyAbortedError when the caller signal aborts', () => {
+      const caller = new AbortController();
+      const errors: unknown[] = [];
+      service
+        .authenticate(requestOptions, {
+          mediation: 'conditional',
+          signal: caller.signal,
+        })
+        .subscribe({ error: (error) => errors.push(error) });
+
+      caller.abort();
+
+      expect(errors[0]).toBeInstanceOf(CeremonyAbortedError);
+      expect(pending()).toBeUndefined();
+    });
+
+    it('errors with CeremonyAbortedError when the caller signal is already aborted', () => {
+      const caller = new AbortController();
+      caller.abort();
+      const errors: unknown[] = [];
+      service
+        .authenticate(requestOptions, {
+          mediation: 'conditional',
+          signal: caller.signal,
+        })
+        .subscribe({ error: (error) => errors.push(error) });
+
+      expect(errors[0]).toBeInstanceOf(CeremonyAbortedError);
+    });
+
+    it('is still aborted by a later modal ceremony', async () => {
+      const caller = new AbortController();
+      const errors: unknown[] = [];
+      service
+        .authenticate(requestOptions, {
+          mediation: 'conditional',
+          signal: caller.signal,
+        })
+        .subscribe({ error: (error) => errors.push(error) });
+
+      await firstValueFrom(service.authenticate(requestOptions));
+
+      expect(errors[0]).toBeInstanceOf(CeremonyAbortedError);
+    });
+
+    it('removes its listener from the caller signal when the ceremony ends', () => {
+      const caller = new AbortController();
+      const remove = jest.spyOn(caller.signal, 'removeEventListener');
+      service
+        .authenticate(requestOptions, {
+          mediation: 'conditional',
+          signal: caller.signal,
+        })
+        .subscribe({ error: () => undefined })
+        .unsubscribe();
+
+      expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
+    });
+  });
+
   describe('the stored controller', () => {
     it('is not stored for a non-conditional authenticate', async () => {
       fake.get.mockImplementation(() => new Promise(() => undefined));

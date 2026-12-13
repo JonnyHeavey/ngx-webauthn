@@ -414,14 +414,24 @@ export class WebAuthnService {
       // service keeps its controller to abort it when another ceremony starts.
       const controller = new AbortController();
       this.pendingConditional = controller;
-      const signal = ceremony?.signal
-        ? AbortSignal.any([controller.signal, ceremony.signal])
-        : controller.signal;
+      const callerSignal = ceremony?.signal;
+      // Where AbortSignal.any is missing, the caller's abort is forwarded by hand.
+      const canCombine = typeof AbortSignal.any === 'function';
+      const forwardAbort = () => controller.abort(callerSignal?.reason);
+      let signal = controller.signal;
+      if (callerSignal && canCombine) {
+        signal = AbortSignal.any([controller.signal, callerSignal]);
+      } else if (callerSignal?.aborted) {
+        forwardAbort();
+      } else {
+        callerSignal?.addEventListener('abort', forwardAbort);
+      }
 
       return getCredential(publicKey, signal, mediation).pipe(
         map(toAuthenticationJSON),
         catchError((error) => throwError(() => toWebAuthnError(error, 'get'))),
         finalize(() => {
+          callerSignal?.removeEventListener('abort', forwardAbort);
           if (this.pendingConditional === controller) {
             this.pendingConditional = undefined;
           }
