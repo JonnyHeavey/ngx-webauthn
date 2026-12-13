@@ -1,0 +1,263 @@
+import { provideHttpClient, withXhr } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { firstValueFrom } from 'rxjs';
+
+import { useFakeCredentials } from '../../testing/fake-credentials';
+import {
+  InvalidRemoteOptionsError,
+  RemoteEndpointError,
+} from '../errors/webauthn.errors';
+import type { WebAuthnConfig } from '../model';
+import { WEBAUTHN_CONFIG, createWebAuthnConfig } from '../model/service-config';
+import { WebAuthnService } from './webauthn.service';
+
+const REGISTRATION_URL =
+  'https://api.example.com/webauthn/registration/options';
+const AUTHENTICATION_URL =
+  'https://api.example.com/webauthn/authentication/options';
+
+const creationOptions: PublicKeyCredentialCreationOptionsJSON = {
+  rp: { name: 'Test App', id: 'example.com' },
+  user: { id: 'AQIDBA', name: 'alice', displayName: 'Alice' },
+  challenge: 'Y2hhbGxlbmdl',
+  pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+};
+
+const requestOptions: PublicKeyCredentialRequestOptionsJSON = {
+  challenge: 'Y2hhbGxlbmdl',
+  allowCredentials: [{ type: 'public-key', id: 'AQIDBA' }],
+};
+
+describe('WebAuthnService remote methods', () => {
+  const fake = useFakeCredentials();
+  let service: WebAuthnService;
+  let http: HttpTestingController;
+
+  function configure(remoteEndpoints?: WebAuthnConfig['remoteEndpoints']) {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: WEBAUTHN_CONFIG,
+          useValue: createWebAuthnConfig(
+            { name: 'Test App', id: 'example.com' },
+            remoteEndpoints ? { remoteEndpoints } : undefined
+          ),
+        },
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(WebAuthnService);
+    http = TestBed.inject(HttpTestingController);
+  }
+
+  const endpoints = {
+    registration: REGISTRATION_URL,
+    authentication: AUTHENTICATION_URL,
+    requestOptions: { timeout: 10000 },
+  };
+
+  describe('with both endpoints configured', () => {
+    beforeEach(() => configure(endpoints));
+
+    afterEach(() => http.verify());
+
+    describe('registerRemote', () => {
+      it('posts the body, parses the options and runs the ceremony', async () => {
+        const result = firstValueFrom(
+          service.registerRemote({ username: 'alice' })
+        );
+
+        const req = http.expectOne(REGISTRATION_URL);
+        expect(req.request.method).toBe('POST');
+        expect(req.request.body).toEqual({ username: 'alice' });
+        req.flush(creationOptions);
+
+        expect((await result).success).toBe(true);
+        const publicKey = fake.create.mock.calls[0][0]?.publicKey;
+        expect(publicKey?.challenge).toEqual(
+          new Uint8Array([0x63, 0x68, 0x61, 0x6c, 0x6c, 0x65, 0x6e, 0x67, 0x65])
+            .buffer
+        );
+      });
+
+      it('accepts an empty body', async () => {
+        const result = firstValueFrom(service.registerRemote({}));
+
+        const req = http.expectOne(REGISTRATION_URL);
+        expect(req.request.body).toEqual({});
+        req.flush(creationOptions);
+
+        expect((await result).success).toBe(true);
+      });
+
+      it.each([
+        ['null', null],
+        ['an array', [creationOptions]],
+        ['a string', 'options'],
+        ['an object with no challenge', { rp: creationOptions.rp }],
+        ['an object with a numeric challenge', { challenge: 42 }],
+      ])('errors with InvalidRemoteOptionsError for %s', async (_, body) => {
+        const result = firstValueFrom(service.registerRemote({}));
+
+        http.expectOne(REGISTRATION_URL).flush(body);
+
+        await expect(result).rejects.toBeInstanceOf(InvalidRemoteOptionsError);
+        expect(fake.create).not.toHaveBeenCalled();
+      });
+
+      it('errors with InvalidRemoteOptionsError when the options cannot be parsed', async () => {
+        const result = firstValueFrom(service.registerRemote({}));
+
+        http
+          .expectOne(REGISTRATION_URL)
+          .flush({ ...creationOptions, challenge: 'not base64url!' });
+
+        await expect(result).rejects.toBeInstanceOf(InvalidRemoteOptionsError);
+        expect(fake.create).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        [404, 'Not Found'],
+        [500, 'Internal Server Error'],
+      ])(
+        'errors with RemoteEndpointError for HTTP %d',
+        async (status, text) => {
+          const result = firstValueFrom(service.registerRemote({}));
+
+          http
+            .expectOne(REGISTRATION_URL)
+            .flush('failure', { status, statusText: text });
+
+          const error = await result.catch((e: unknown) => e);
+          expect(error).toBeInstanceOf(RemoteEndpointError);
+          expect((error as RemoteEndpointError).context).toMatchObject({
+            url: REGISTRATION_URL,
+            operation: 'registration',
+            status,
+          });
+        }
+      );
+
+      it('errors with RemoteEndpointError for a network failure', async () => {
+        const result = firstValueFrom(service.registerRemote({}));
+
+        http.expectOne(REGISTRATION_URL).error(new ProgressEvent('error'));
+
+        await expect(result).rejects.toBeInstanceOf(RemoteEndpointError);
+      });
+    });
+
+    describe('authenticateRemote', () => {
+      it('posts the body, parses the options and runs the ceremony', async () => {
+        const result = firstValueFrom(
+          service.authenticateRemote({ sessionId: 'abc' })
+        );
+
+        const req = http.expectOne(AUTHENTICATION_URL);
+        expect(req.request.method).toBe('POST');
+        expect(req.request.body).toEqual({ sessionId: 'abc' });
+        req.flush(requestOptions);
+
+        expect((await result).success).toBe(true);
+        expect(fake.get).toHaveBeenCalledTimes(1);
+      });
+
+      it('posts an empty object when called without a body', async () => {
+        const result = firstValueFrom(service.authenticateRemote());
+
+        const req = http.expectOne(AUTHENTICATION_URL);
+        expect(req.request.body).toEqual({});
+        req.flush(requestOptions);
+
+        expect((await result).success).toBe(true);
+      });
+
+      it('B3: options that name the hybrid transport reach get()', async () => {
+        const result = firstValueFrom(service.authenticateRemote());
+
+        http.expectOne(AUTHENTICATION_URL).flush({
+          challenge: 'Y2hhbGxlbmdl',
+          allowCredentials: [
+            {
+              type: 'public-key',
+              id: 'AQIDBA',
+              transports: ['hybrid', 'internal'],
+            },
+          ],
+        });
+
+        await result;
+        const publicKey = fake.get.mock.calls[0][0]?.publicKey;
+        expect(publicKey?.allowCredentials?.[0].transports).toEqual([
+          'hybrid',
+          'internal',
+        ]);
+      });
+
+      it('B3: options with a value the library has never seen reach get()', async () => {
+        const result = firstValueFrom(service.authenticateRemote());
+
+        http.expectOne(AUTHENTICATION_URL).flush({
+          challenge: 'Y2hhbGxlbmdl',
+          userVerification: 'some-future-value',
+        });
+
+        await result;
+        expect(fake.get.mock.calls[0][0]?.publicKey?.userVerification).toBe(
+          'some-future-value'
+        );
+      });
+
+      it.each([
+        ['null', null],
+        ['an array', [requestOptions]],
+        ['an object with no challenge', { timeout: 60000 }],
+      ])('errors with InvalidRemoteOptionsError for %s', async (_, body) => {
+        const result = firstValueFrom(service.authenticateRemote());
+
+        http.expectOne(AUTHENTICATION_URL).flush(body);
+
+        await expect(result).rejects.toBeInstanceOf(InvalidRemoteOptionsError);
+        expect(fake.get).not.toHaveBeenCalled();
+      });
+
+      it('errors with InvalidRemoteOptionsError when the options cannot be parsed', async () => {
+        const result = firstValueFrom(service.authenticateRemote());
+
+        http
+          .expectOne(AUTHENTICATION_URL)
+          .flush({ ...requestOptions, challenge: 'not base64url!' });
+
+        await expect(result).rejects.toBeInstanceOf(InvalidRemoteOptionsError);
+        expect(fake.get).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        [401, 'Unauthorized'],
+        [503, 'Service Unavailable'],
+      ])(
+        'errors with RemoteEndpointError for HTTP %d',
+        async (status, text) => {
+          const result = firstValueFrom(service.authenticateRemote());
+
+          http
+            .expectOne(AUTHENTICATION_URL)
+            .flush('failure', { status, statusText: text });
+
+          const error = await result.catch((e: unknown) => e);
+          expect(error).toBeInstanceOf(RemoteEndpointError);
+          expect((error as RemoteEndpointError).context).toMatchObject({
+            url: AUTHENTICATION_URL,
+            operation: 'authentication',
+            status,
+          });
+        }
+      );
+    });
+  });
+});

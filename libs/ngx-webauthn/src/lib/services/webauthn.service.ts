@@ -61,12 +61,6 @@ import {
   isWebAuthnSupported,
 } from '../utils/webauthn.utils';
 
-// Import remote validation utilities
-import {
-  validateRemoteCreationOptions,
-  validateRemoteRequestOptions,
-} from '../utils/remote.utils';
-
 /**
  * Tells JSON options from native options. `challenge` is required in both
  * forms and is a string only in the JSON form.
@@ -75,6 +69,36 @@ function isJSONForm<T extends { challenge: Base64URLString }>(
   options: T | { challenge: BufferSource }
 ): options is T {
   return typeof options.challenge === 'string';
+}
+
+/**
+ * Checks that a remote response is an object with a string `challenge` and
+ * parses it. The browser's parser, or the library's fallback, decides
+ * everything else, so values the library has never seen are not rejected.
+ */
+function parseRemoteOptions<
+  JSON extends { challenge: Base64URLString },
+  Native
+>(body: unknown, parse: (json: JSON) => Native): Native {
+  if (
+    typeof body !== 'object' ||
+    body === null ||
+    Array.isArray(body) ||
+    typeof (body as { challenge?: unknown }).challenge !== 'string'
+  ) {
+    throw new InvalidRemoteOptionsError(
+      'the response is not an object with a string challenge'
+    );
+  }
+
+  try {
+    return parse(body as JSON);
+  } catch (error) {
+    throw new InvalidRemoteOptionsError(
+      'the options could not be parsed',
+      error as Error
+    );
+  }
 }
 
 /**
@@ -390,19 +414,20 @@ export class WebAuthnService {
     const timeoutMs =
       this.config.remoteEndpoints?.requestOptions?.timeout || 10000;
 
-    return this.http
-      .post<PublicKeyCredentialCreationOptionsJSON>(endpoint, request)
-      .pipe(
-        timeout(timeoutMs),
-        map((options) => {
-          validateRemoteCreationOptions(options);
-          return options;
-        }),
-        switchMap((options) => this.register(options)),
-        catchError((error) =>
-          this.handleRemoteError(error, endpoint, 'registration')
+    return this.http.post<unknown>(endpoint, request).pipe(
+      timeout(timeoutMs),
+      switchMap((body) =>
+        this.register(
+          parseRemoteOptions<
+            PublicKeyCredentialCreationOptionsJSON,
+            PublicKeyCredentialCreationOptions
+          >(body, parseCreationOptions)
         )
-      );
+      ),
+      catchError((error) =>
+        this.handleRemoteError(error, endpoint, 'registration')
+      )
+    );
   }
 
   /**
@@ -441,19 +466,20 @@ export class WebAuthnService {
     const timeoutMs =
       this.config.remoteEndpoints?.requestOptions?.timeout || 10000;
 
-    return this.http
-      .post<PublicKeyCredentialRequestOptionsJSON>(endpoint, request || {})
-      .pipe(
-        timeout(timeoutMs),
-        map((options) => {
-          validateRemoteRequestOptions(options);
-          return options;
-        }),
-        switchMap((options) => this.authenticate(options)),
-        catchError((error) =>
-          this.handleRemoteError(error, endpoint, 'authentication')
+    return this.http.post<unknown>(endpoint, request || {}).pipe(
+      timeout(timeoutMs),
+      switchMap((body) =>
+        this.authenticate(
+          parseRemoteOptions<
+            PublicKeyCredentialRequestOptionsJSON,
+            PublicKeyCredentialRequestOptions
+          >(body, parseRequestOptions)
         )
-      );
+      ),
+      catchError((error) =>
+        this.handleRemoteError(error, endpoint, 'authentication')
+      )
+    );
   }
 
   /**
