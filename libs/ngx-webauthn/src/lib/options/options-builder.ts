@@ -32,6 +32,7 @@ export function buildRegistrationOptions(
   if (!config.username || typeof config.username !== 'string') {
     throw new InvalidOptionsError('RegisterConfig must have a username');
   }
+  const userId = requireUserId(config.userId);
   const challenge = requireChallenge(config.challenge);
   const preset = resolvePreset(config.preset);
 
@@ -44,7 +45,7 @@ export function buildRegistrationOptions(
   const options: PublicKeyCredentialCreationOptions = {
     rp: config.rp || webAuthnConfig.relyingParty,
     user: {
-      id: toUserId(config.userId, config.username),
+      id: userId,
       name: config.username,
       displayName: config.displayName || config.username,
     },
@@ -147,14 +148,18 @@ function requireChallenge(
   return toBuffer(challenge, 'challenge');
 }
 
-function toUserId(
-  userId: Base64URLString | BufferSource | undefined,
-  username: string
+function requireUserId(
+  userId: Base64URLString | BufferSource | undefined
 ): ArrayBuffer {
-  if (userId) {
-    return toBuffer(userId, 'userId');
+  const id = userId ? toBuffer(userId, 'userId') : undefined;
+  if (!id || id.byteLength === 0) {
+    throw new InvalidOptionsError(
+      'RegisterConfig must have a userId. Use a random handle that your ' +
+        'server generates and stores; never the username or other ' +
+        'personal data.'
+    );
   }
-  return copyToArrayBuffer(new TextEncoder().encode(username));
+  return id;
 }
 
 function toDescriptors(

@@ -65,6 +65,37 @@ describe('buildRegistrationOptions', () => {
     expect(bytesOf(options.challenge)).toEqual(CHALLENGE_BYTES);
   });
 
+  describe('B1: the user handle is never derived from the username', () => {
+    it('should set user.id to the given userId bytes and not to the username bytes', () => {
+      const options = buildRegistrationOptions(
+        registerConfig({ username: 'alice@example.com' }),
+        serviceConfig()
+      );
+
+      expect(bytesOf(options.user.id)).toEqual(USER_ID_BYTES);
+      expect(bytesOf(options.user.id)).not.toEqual(
+        new TextEncoder().encode('alice@example.com')
+      );
+    });
+
+    it.each([
+      ['missing', undefined],
+      ['an empty string', ''],
+    ])(
+      'should throw InvalidOptionsError when userId is %s',
+      (_label, userId) => {
+        const config = {
+          ...registerConfig(),
+          userId,
+        } as unknown as RegisterConfig;
+
+        expect(() => buildRegistrationOptions(config, serviceConfig())).toThrow(
+          InvalidOptionsError
+        );
+      }
+    );
+  });
+
   it('should use the username as display name when none is given', () => {
     const options = buildRegistrationOptions(registerConfig(), serviceConfig());
 

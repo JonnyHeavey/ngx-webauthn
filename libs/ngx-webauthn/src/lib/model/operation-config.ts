@@ -30,7 +30,7 @@ export interface RegisterConfig
   > {
   /**
    * Username for the credential
-   * This is used to generate the user.name and user.id if not explicitly provided
+   * This is used as user.name, and as user.displayName when none is given
    */
   username: string;
 
@@ -70,11 +70,13 @@ export interface RegisterConfig
   excludeCredentials?: PublicKeyCredentialDescriptor[] | Base64URLString[];
 
   /**
-   * User ID override (optional)
-   * If not provided, a user ID will be generated from the username
+   * User handle for the credential (required)
+   * Generate it on the server, at random (64 bytes is recommended), and
+   * store it with the account. It must not contain the username or any
+   * other personal data (WebAuthn Level 3 §14.6.1).
    * A string is base64url; any other value is the raw bytes
    */
-  userId?: Base64URLString | BufferSource;
+  userId: Base64URLString | BufferSource;
 
   // All other properties (timeout, attestation, authenticatorSelection,
   // pubKeyCredParams, extensions) are inherited from the Partial<Pick<...>>

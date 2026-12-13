@@ -281,6 +281,7 @@ describe('WebAuthnService', () => {
   describe('register', () => {
     const mockRegisterConfig: RegisterConfig = {
       username: 'testuser',
+      userId: new Uint8Array([9, 8, 7, 6]),
       displayName: 'Test User',
       preset: 'passkey',
       challenge: new Uint8Array([1, 2, 3, 4, 5]),
@@ -817,6 +818,7 @@ describe('WebAuthnService', () => {
       service
         .register({
           username: 'test',
+          userId: new Uint8Array([9, 8, 7, 6]),
           preset: 'passkey',
           rp: { name: 'Test' },
           challenge: new Uint8Array([1, 2, 3, 4]),
@@ -856,6 +858,7 @@ describe('WebAuthnService', () => {
       service
         .register({
           username: 'test',
+          userId: new Uint8Array([9, 8, 7, 6]),
           preset: 'passkey',
           rp: { name: 'Test' },
           challenge: new Uint8Array([5, 6, 7, 8]),
