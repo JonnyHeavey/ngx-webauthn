@@ -116,6 +116,62 @@ describe('DemoStore', () => {
 
       expect(store.serverChallenge()).toBeNull();
     });
+
+    describe('results of the other mode', () => {
+      const authenticationResponse = {
+        id: 'cred',
+        rawId: 'cred',
+        type: 'public-key',
+        clientExtensionResults: {},
+        response: {},
+      } as AuthenticationResponseJSON;
+
+      function storeWithResults(): DemoStore {
+        const store = createStore();
+        store.lastRegistrationResult.set(registrationResponse('cred'));
+        store.lastAuthenticationResult.set(authenticationResponse);
+        store.verifiedRegistration.set({ username: 'alice' });
+        store.verifiedAuthentication.set({ username: 'alice' });
+        return store;
+      }
+
+      function expectNoResults(store: DemoStore): void {
+        expect(store.lastRegistrationResult()).toBeNull();
+        expect(store.lastAuthenticationResult()).toBeNull();
+        expect(store.verifiedRegistration()).toBeNull();
+        expect(store.verifiedAuthentication()).toBeNull();
+      }
+
+      it('are cleared on leaving backend mode after a verified authentication', () => {
+        const store = createStore();
+        store.toggleMode();
+        store.lastAuthenticationResult.set(authenticationResponse);
+        store.verifiedAuthentication.set({ username: 'alice' });
+
+        store.toggleMode();
+
+        expectNoResults(store);
+      });
+
+      it('are cleared on entering backend mode from local simulation', () => {
+        const store = storeWithResults();
+
+        store.toggleMode();
+
+        expectNoResults(store);
+      });
+
+      it('are cleared on leaving backend mode after a verified registration', () => {
+        const store = createStore();
+        store.toggleMode();
+        store.lastRegistrationResult.set(registrationResponse('cred'));
+        store.verifiedRegistration.set({ username: 'alice' });
+
+        store.toggleMode();
+
+        expectNoResults(store);
+      });
+    });
   });
 
   describe('health polling', () => {

@@ -127,6 +127,7 @@ export class DemoStore {
   toggleMode(): void {
     const next: DemoMode = this.isBackend() ? 'local' : 'backend';
     this.mode.set(next);
+    this.clearResults();
 
     if (next === 'backend') {
       this.backendStatus.set('checking');
@@ -291,6 +292,18 @@ export class DemoStore {
       duration,
       panelClass: ['error-snackbar'],
     });
+  }
+
+  /**
+   * A result belongs to the mode that made it. Showing it under the other
+   * mode's badge would mislabel it, for instance a backend-verified title
+   * beside the local simulation.
+   */
+  private clearResults(): void {
+    this.lastRegistrationResult.set(null);
+    this.lastAuthenticationResult.set(null);
+    this.verifiedRegistration.set(null);
+    this.verifiedAuthentication.set(null);
   }
 
   private startHealthPolling(): void {
