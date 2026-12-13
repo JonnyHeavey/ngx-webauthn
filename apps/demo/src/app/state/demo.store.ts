@@ -27,6 +27,12 @@ const HEALTH_CHECK_INTERVAL_MS = 30000;
  */
 export type DemoMode = 'local' | 'backend';
 
+/**
+ * What the demo knows about the backend's health. `checking` holds until a
+ * health check answers or fails; only a failed check makes it `disconnected`.
+ */
+export type BackendStatus = 'checking' | 'connected' | 'disconnected';
+
 /** A ceremony the backend verified, and the user it named. */
 export interface VerifiedUser {
   username: string;
@@ -57,7 +63,11 @@ export class DemoStore {
   readonly isBackend = computed(() => this.mode() === 'backend');
   readonly backendModeAvailable = computed(() => this.isLocalhost());
 
-  readonly backendConnected = signal(false);
+  readonly backendStatus = signal<BackendStatus>('checking');
+  /** True only after a health check succeeded, and until one fails. */
+  readonly backendConnected = computed(
+    () => this.backendStatus() === 'connected'
+  );
   readonly backendConnectionError = signal<string | null>(null);
   readonly serverChallenge = signal<string | null>(null);
 
@@ -103,11 +113,11 @@ export class DemoStore {
     this.backend
       .health()
       .then(() => {
-        this.backendConnected.set(true);
+        this.backendStatus.set('connected');
         this.backendConnectionError.set(null);
       })
       .catch(() => {
-        this.backendConnected.set(false);
+        this.backendStatus.set('disconnected');
         this.backendConnectionError.set(
           'Cannot connect to backend. Is the server running?'
         );
@@ -119,6 +129,8 @@ export class DemoStore {
     this.mode.set(next);
 
     if (next === 'backend') {
+      this.backendStatus.set('checking');
+      this.backendConnectionError.set(null);
       this.checkBackendConnection();
       this.startHealthPolling();
     } else {

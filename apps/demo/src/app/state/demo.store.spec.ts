@@ -173,7 +173,39 @@ describe('DemoStore', () => {
   });
 
   describe('backend status', () => {
-    it('is disconnected without an error before the first check answers', () => {
+    it('is checking, not disconnected, until the first health reply arrives', async () => {
+      backend.health.mockReturnValue(new Promise(() => undefined));
+      const store = createStore();
+      store.toggleMode();
+      await settle();
+
+      expect(store.backendStatus()).toBe('checking');
+      expect(store.backendConnected()).toBe(false);
+      expect(store.backendConnectionError()).toBeNull();
+    });
+
+    it('is disconnected only after a health check failed', async () => {
+      backend.health.mockRejectedValue(new TypeError('Failed to fetch'));
+      const store = createStore();
+      store.toggleMode();
+      await settle();
+
+      expect(store.backendStatus()).toBe('disconnected');
+    });
+
+    it('is checking again when the mode is entered again', async () => {
+      const store = createStore();
+      store.toggleMode();
+      await settle();
+      store.toggleMode();
+      backend.health.mockReturnValue(new Promise(() => undefined));
+
+      store.toggleMode();
+
+      expect(store.backendStatus()).toBe('checking');
+    });
+
+    it('is not connected, with no error, before any check', () => {
       const store = createStore();
 
       expect(store.backendConnected()).toBe(false);

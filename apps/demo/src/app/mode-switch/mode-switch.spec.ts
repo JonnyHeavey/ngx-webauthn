@@ -105,6 +105,21 @@ describe('ModeSwitch', () => {
     );
   });
 
+  it('shows a neutral checking state, not Disconnected, until the first health reply', async () => {
+    backend.health.mockReturnValue(new Promise(() => undefined));
+    const { fixture, element, button } = render();
+    await settle(fixture);
+
+    button('Backend mode')?.click();
+    await settle(fixture);
+
+    const indicator = element.querySelector('.backend-status-indicator');
+    expect(indicator?.classList).toContain('checking');
+    expect(indicator?.textContent).toContain('Checking backend');
+    expect(indicator?.textContent).not.toContain('Backend Disconnected');
+    expect(indicator?.textContent).not.toContain('Backend Connected');
+  });
+
   it('shows the challenge the backend issued, read from the response', async () => {
     const { fixture, element, button, store } = render();
     await settle(fixture);

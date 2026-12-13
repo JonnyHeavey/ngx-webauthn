@@ -82,23 +82,32 @@
 
             <div
               class="backend-status-indicator"
-              [class.connected]="store.backendConnected()"
-              [class.disconnected]="!store.backendConnected()"
+              [class.checking]="store.backendStatus() === 'checking'"
+              [class.connected]="store.backendStatus() === 'connected'"
+              [class.disconnected]="store.backendStatus() === 'disconnected'"
             >
               <div class="status-icon">
                 <mat-icon>
-                  {{ store.backendConnected() ? 'check_circle' : 'error' }}
+                  @switch (store.backendStatus()) { @case ('connected') {
+                  check_circle } @case ('disconnected') { error } @default {
+                  sync } }
                 </mat-icon>
               </div>
               <div class="status-text">
-                <strong>
-                  {{ store.backendConnected() ? 'Backend Connected' : 'Backend
-                  Disconnected' }}
-                </strong>
-                <span class="status-detail">
-                  @if (store.backendConnected()) { Server is running and
-                  responding } @else { Cannot connect to backend server }
-                </span>
+                @switch (store.backendStatus()) { @case ('connected') {
+                <strong>Backend Connected</strong>
+                <span class="status-detail"
+                  >Server is running and responding</span
+                >
+                } @case ('disconnected') {
+                <strong>Backend Disconnected</strong>
+                <span class="status-detail"
+                  >Cannot connect to backend server</span
+                >
+                } @default {
+                <strong>Checking backend</strong>
+                <span class="status-detail">Waiting for the first reply</span>
+                } }
               </div>
             </div>
 

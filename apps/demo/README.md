@@ -8,7 +8,7 @@ An Angular Material app that calls the `ngx-webauthn` library. It runs in two mo
 
 **Backend mode** is offered on localhost. The demo asks the demo backend (`apps/webauthn-backend`, at `http://localhost:3001`) for the options, runs the ceremony, and posts the response back. The demo shows success, and the username the backend names on sign-in, only after the backend verifies the response: the challenge, origin and relying party id, and on sign-in the signature. A rejection shows the backend's reason and no success message. The backend keeps its credentials in memory, so a restart clears them.
 
-In backend mode the demo checks `GET /api/health` on entry and every 30 seconds, and stops when you leave the mode. Local simulation makes no health requests.
+In backend mode the demo checks `GET /api/health` on entry and every 30 seconds, and stops when you leave the mode. The status reads "Checking backend" until the first reply, then "Backend Connected", or "Backend Disconnected" once a check has failed. Local simulation makes no health requests.
 
 ## Run it
 
