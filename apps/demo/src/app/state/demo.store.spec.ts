@@ -328,6 +328,96 @@ describe('DemoStore', () => {
       expect(store.backendConnected()).toBe(true);
       expect(store.backendConnectionError()).toBeNull();
     });
+
+    describe('a health reply that a newer check or a mode switch superseded', () => {
+      function pendingHealth() {
+        let resolve!: (value: { status: string }) => void;
+        let reject!: (reason: unknown) => void;
+        const promise = new Promise<{ status: string }>((res, rej) => {
+          resolve = res;
+          reject = rej;
+        });
+        return { promise, resolve, reject };
+      }
+
+      it('keeps connected when an earlier check fails after a later one succeeded', async () => {
+        const first = pendingHealth();
+        const second = pendingHealth();
+        backend.health
+          .mockReturnValueOnce(first.promise)
+          .mockReturnValueOnce(second.promise);
+        const store = createStore();
+        store.toggleMode();
+        store.toggleMode();
+        store.toggleMode();
+
+        second.resolve({ status: 'ok' });
+        await settle();
+        first.reject(new TypeError('Failed to fetch'));
+        await settle();
+
+        expect(store.backendStatus()).toBe('connected');
+        expect(store.backendConnectionError()).toBeNull();
+      });
+
+      it('stays checking when an earlier check succeeds before this session answered', async () => {
+        const first = pendingHealth();
+        const second = pendingHealth();
+        backend.health
+          .mockReturnValueOnce(first.promise)
+          .mockReturnValueOnce(second.promise);
+        const store = createStore();
+        store.toggleMode();
+        store.toggleMode();
+        store.toggleMode();
+
+        first.resolve({ status: 'ok' });
+        await settle();
+
+        expect(store.backendStatus()).toBe('checking');
+      });
+
+      it('ignores a failure that arrives after leaving backend mode', async () => {
+        const first = pendingHealth();
+        backend.health.mockReturnValueOnce(first.promise);
+        const store = createStore();
+        store.toggleMode();
+        store.toggleMode();
+
+        first.reject(new TypeError('Failed to fetch'));
+        await settle();
+
+        expect(store.backendStatus()).toBe('checking');
+        expect(store.backendConnectionError()).toBeNull();
+      });
+
+      it('ignores a success that arrives after leaving backend mode', async () => {
+        const first = pendingHealth();
+        backend.health.mockReturnValueOnce(first.promise);
+        const store = createStore();
+        store.toggleMode();
+        store.toggleMode();
+
+        first.resolve({ status: 'ok' });
+        await settle();
+
+        expect(store.backendStatus()).toBe('checking');
+      });
+
+      it('applies the reply of the latest check when polling started another', async () => {
+        const first = pendingHealth();
+        backend.health.mockReturnValueOnce(first.promise);
+        const store = createStore();
+        store.toggleMode();
+
+        await jest.advanceTimersByTimeAsync(HEALTH_CHECK_INTERVAL_MS);
+
+        expect(store.backendStatus()).toBe('connected');
+        first.reject(new TypeError('Failed to fetch'));
+        await settle();
+        expect(store.backendStatus()).toBe('connected');
+      });
+    });
   });
 
   describe('verification', () => {

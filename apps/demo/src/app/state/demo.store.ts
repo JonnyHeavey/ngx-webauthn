@@ -131,6 +131,8 @@ export class DemoStore {
   };
 
   private healthTimer: ReturnType<typeof setInterval> | undefined;
+  /** Counts the health checks and the mode switches; see `checkBackendConnection`. */
+  private healthCheckCount = 0;
 
   constructor() {
     this.loadSupport();
@@ -145,14 +147,27 @@ export class DemoStore {
     );
   }
 
+  /**
+   * Asks the backend for its health. Only the latest check of the current
+   * backend session sets the status: a reply from an earlier check, or one
+   * that lands after the visitor left backend mode, is ignored.
+   */
   checkBackendConnection(): void {
+    const check = ++this.healthCheckCount;
+    const isCurrent = () => check === this.healthCheckCount && this.isBackend();
     this.backend
       .health()
       .then(() => {
+        if (!isCurrent()) {
+          return;
+        }
         this.backendStatus.set('connected');
         this.backendConnectionError.set(null);
       })
       .catch(() => {
+        if (!isCurrent()) {
+          return;
+        }
         this.backendStatus.set('disconnected');
         this.backendConnectionError.set(
           'Cannot connect to backend. Is the server running?'
@@ -163,6 +178,7 @@ export class DemoStore {
   toggleMode(): void {
     const next: DemoMode = this.isBackend() ? 'local' : 'backend';
     this.mode.set(next);
+    this.healthCheckCount++; // a check still in flight belongs to the session that ended
     this.clearResults();
 
     if (next === 'backend') {
