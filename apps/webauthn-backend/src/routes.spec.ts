@@ -332,10 +332,16 @@ describe('backend routes', () => {
       const stranger = createSoftwareAuthenticator(config);
       stranger.create(await registrationOptions('mallory'));
 
-      expectRejected(
-        await verifyAuthentication(stranger.get(await authenticationOptions())),
-        /Unknown credential/
+      const res = await verifyAuthentication(
+        stranger.get(await authenticationOptions())
       );
+
+      // The demo matches this exact reply: apps/demo/src/app/state/demo.store.ts
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({
+        verified: false,
+        error: 'Unknown credential',
+      });
     });
 
     it('counter that does not advance', async () => {
