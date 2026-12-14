@@ -148,6 +148,47 @@ describe('RegisterPanel', () => {
     expect(store.storedCredentials().map((c) => c.id)).toEqual(['cred-1']);
   });
 
+  describe('a result that arrives after the mode switched', () => {
+    it('shows no backend-verified result when the verification ends in local simulation', async () => {
+      let verify!: (reply: { verified: boolean }) => void;
+      backend.verifyRegistration.mockReturnValue(
+        new Promise((resolve) => (verify = resolve))
+      );
+      const { fixture, element, click, store } = render();
+      store.toggleMode();
+      await click();
+
+      store.toggleMode();
+      verify({ verified: true });
+      await settle(fixture);
+
+      expect(store.lastRegistrationResult()).toBeNull();
+      expect(store.verifiedRegistration()).toBeNull();
+      expect(element.querySelector('app-result-view')).toBeNull();
+      expect(element.textContent).not.toContain('verified by the backend');
+      expect(successShown()).toBe(false);
+      expect(store.storedCredentials()).toEqual([]);
+    });
+
+    it('shows no local result when the ceremony ends in backend mode', async () => {
+      const ceremony = new Subject<RegistrationResponseJSON>();
+      service.register.mockReturnValue(ceremony);
+      const { fixture, element, click, store } = render();
+      await click();
+
+      store.toggleMode();
+      ceremony.next(response);
+      ceremony.complete();
+      await settle(fixture);
+
+      expect(store.lastRegistrationResult()).toBeNull();
+      expect(element.querySelector('app-result-view')).toBeNull();
+      expect(element.textContent).not.toContain('local simulation');
+      expect(snackBar.open).not.toHaveBeenCalled();
+      expect(store.isRegistering()).toBe(false);
+    });
+  });
+
   describe('while a ceremony started in another panel is pending', () => {
     it.each([
       ['isAuthenticating'],

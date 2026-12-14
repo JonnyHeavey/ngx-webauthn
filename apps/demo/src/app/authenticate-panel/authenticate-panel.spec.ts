@@ -207,6 +207,76 @@ describe('AuthenticatePanel', () => {
     );
   });
 
+  describe('a result that arrives after the mode switched', () => {
+    it('shows no backend-verified result when the verification ends in local simulation', async () => {
+      let verify!: (reply: { verified: boolean; username: string }) => void;
+      backend.verifyAuthentication.mockReturnValue(
+        new Promise((resolve) => (verify = resolve))
+      );
+      const { fixture, element, click, store } = await render();
+      store.toggleMode();
+      await click();
+
+      store.toggleMode();
+      verify({ verified: true, username: 'alice' });
+      await settle(fixture);
+
+      expect(store.lastAuthenticationResult()).toBeNull();
+      expect(store.verifiedAuthentication()).toBeNull();
+      expect(element.querySelector('app-result-view')).toBeNull();
+      expect(element.textContent).not.toContain('verified by the backend');
+      expect(successShown()).toBe(false);
+      expect(store.isAuthenticating()).toBe(false);
+    });
+
+    it('shows no backend-verified result for an autofill result still being verified', async () => {
+      const request = new Subject<AuthenticationResponseJSON>();
+      service.authenticateRemote.mockReturnValue(request);
+      // Leaving backend mode starts a local request, which never answers here.
+      service.authenticate.mockReturnValue(new Subject());
+      let verify!: (reply: { verified: boolean; username: string }) => void;
+      backend.verifyAuthentication.mockReturnValue(
+        new Promise((resolve) => (verify = resolve))
+      );
+      const { fixture, element, store } = await render(true);
+      store.toggleMode();
+      await settle(fixture);
+      element
+        .querySelector<HTMLInputElement>('input[name="autofillUsername"]')
+        ?.dispatchEvent(new FocusEvent('focus'));
+      await settle(fixture);
+      request.next(response);
+      await settle(fixture);
+
+      store.toggleMode();
+      verify({ verified: true, username: 'alice' });
+      await settle(fixture);
+
+      expect(store.lastAuthenticationResult()).toBeNull();
+      expect(store.verifiedAuthentication()).toBeNull();
+      expect(element.textContent).not.toContain('verified by the backend');
+      expect(successShown()).toBe(false);
+    });
+
+    it('shows no local result when the ceremony ends in backend mode', async () => {
+      const ceremony = new Subject<AuthenticationResponseJSON>();
+      service.authenticate.mockReturnValue(ceremony);
+      const { fixture, element, click, store } = await render();
+      await click();
+
+      store.toggleMode();
+      ceremony.next(response);
+      ceremony.complete();
+      await settle(fixture);
+
+      expect(store.lastAuthenticationResult()).toBeNull();
+      expect(element.querySelector('app-result-view')).toBeNull();
+      expect(element.textContent).not.toContain('local simulation');
+      expect(snackBar.open).not.toHaveBeenCalled();
+      expect(store.isAuthenticating()).toBe(false);
+    });
+  });
+
   describe('passkey autofill', () => {
     let requests: Subject<AuthenticationResponseJSON>[];
 

@@ -211,14 +211,20 @@ export class DemoStore {
   /**
    * Sends the response to the backend. The success state is set only when the
    * backend says `verified: true`; a rejection or a failed call leaves it null.
+   * A reply that arrives after the mode switched belongs to a ceremony the
+   * switch left behind: it sets nothing, shows nothing and returns false.
    */
   async verifyRegistration(
     response: RegistrationResponseJSON,
     username: string
   ): Promise<boolean> {
     this.verifiedRegistration.set(null);
+    const mode = this.mode();
     try {
       const reply = await this.backend.verifyRegistration(response);
+      if (this.mode() !== mode) {
+        return false;
+      }
       if (!reply.verified) {
         // The browser created the passkey before the backend refused it.
         void this.signalUnknownCredential(response.id);
@@ -228,6 +234,9 @@ export class DemoStore {
       this.verifiedRegistration.set({ username });
       return true;
     } catch (error) {
+      if (this.mode() !== mode) {
+        return false;
+      }
       this.handleError('Registration could not be verified', error);
       return false;
     }
@@ -238,8 +247,12 @@ export class DemoStore {
     response: AuthenticationResponseJSON
   ): Promise<boolean> {
     this.verifiedAuthentication.set(null);
+    const mode = this.mode();
     try {
       const reply = await this.backend.verifyAuthentication(response);
+      if (this.mode() !== mode) {
+        return false;
+      }
       if (!reply.verified) {
         this.showAuthenticationRejection(response.id, reply.error);
         return false;
@@ -247,6 +260,9 @@ export class DemoStore {
       this.verifiedAuthentication.set({ username: reply.username ?? '' });
       return true;
     } catch (error) {
+      if (this.mode() !== mode) {
+        return false;
+      }
       this.handleError('Authentication could not be verified', error);
       return false;
     }

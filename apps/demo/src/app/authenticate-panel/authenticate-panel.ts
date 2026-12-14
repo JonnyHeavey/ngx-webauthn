@@ -138,7 +138,10 @@ export class AuthenticatePanel {
 
     this.webAuthnService.authenticate(options).subscribe({
       next: (result) => {
-        this.showLocalResult(result);
+        // A result shown after a switch to backend mode would mislabel it.
+        if (!this.store.isBackend()) {
+          this.showLocalResult(result);
+        }
         this.store.isAuthenticating.set(false);
       },
       error: (error) => {

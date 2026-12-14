@@ -86,14 +86,17 @@ export class RegisterPanel {
 
     this.webAuthnService.register(options).subscribe({
       next: (result) => {
-        this.store.lastRegistrationResult.set(result);
         this.store.saveCredential(result, {
           name: form.username,
           displayName: form.displayName,
         });
-        this.store.showMessage(
-          'Credential created. Local simulation: nothing verified it.'
-        );
+        // A result shown after a switch to backend mode would mislabel it.
+        if (!this.store.isBackend()) {
+          this.store.lastRegistrationResult.set(result);
+          this.store.showMessage(
+            'Credential created. Local simulation: nothing verified it.'
+          );
+        }
         this.store.isRegistering.set(false);
       },
       error: (error) => {

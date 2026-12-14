@@ -446,6 +446,107 @@ describe('DemoStore', () => {
       expect(await store.verifyAuthentication(authentication)).toBe(false);
       expect(store.verifiedAuthentication()).toBeNull();
     });
+
+    describe('a reply that arrives after the mode switched', () => {
+      type Reply<T> = {
+        promise: Promise<T>;
+        resolve: (value: T) => void;
+        reject: (reason: unknown) => void;
+      };
+      function deferred<T>(): Reply<T> {
+        let resolve!: (value: T) => void;
+        let reject!: (reason: unknown) => void;
+        const promise = new Promise<T>((res, rej) => {
+          resolve = res;
+          reject = rej;
+        });
+        return { promise, resolve, reject };
+      }
+
+      function backendStoreWithPending<T>(
+        method: 'verifyRegistration' | 'verifyAuthentication'
+      ): { store: DemoStore; reply: Reply<T> } {
+        const reply = deferred<T>();
+        backend[method].mockReturnValue(reply.promise);
+        const store = createStore();
+        store.toggleMode();
+        return { store, reply };
+      }
+
+      it('sets no registration success state, shows no message and returns false', async () => {
+        const { store, reply } = backendStoreWithPending('verifyRegistration');
+        const pending = store.verifyRegistration(registration, 'bob');
+
+        store.toggleMode();
+        reply.resolve({ verified: true });
+
+        expect(await pending).toBe(false);
+        expect(store.verifiedRegistration()).toBeNull();
+        expect(snackBar.open).not.toHaveBeenCalled();
+      });
+
+      it('shows no rejection for a rejected registration', async () => {
+        const { store, reply } = backendStoreWithPending('verifyRegistration');
+        const pending = store.verifyRegistration(registration, 'bob');
+
+        store.toggleMode();
+        reply.resolve({ verified: false, error: 'Nope' });
+
+        expect(await pending).toBe(false);
+        expect(snackBar.open).not.toHaveBeenCalled();
+      });
+
+      it('shows no error for a registration call that failed', async () => {
+        const { store, reply } = backendStoreWithPending('verifyRegistration');
+        const pending = store.verifyRegistration(registration, 'bob');
+
+        store.toggleMode();
+        reply.reject(new TypeError('Failed to fetch'));
+
+        expect(await pending).toBe(false);
+        expect(snackBar.open).not.toHaveBeenCalled();
+      });
+
+      it('sets no authentication success state, shows no message and returns false', async () => {
+        const { store, reply } = backendStoreWithPending(
+          'verifyAuthentication'
+        );
+        const pending = store.verifyAuthentication(authentication);
+
+        store.toggleMode();
+        reply.resolve({ verified: true, username: 'alice' });
+
+        expect(await pending).toBe(false);
+        expect(store.verifiedAuthentication()).toBeNull();
+        expect(snackBar.open).not.toHaveBeenCalled();
+      });
+
+      it('shows no rejection for a rejected authentication', async () => {
+        const { store, reply } = backendStoreWithPending(
+          'verifyAuthentication'
+        );
+        const pending = store.verifyAuthentication(authentication);
+
+        store.toggleMode();
+        reply.resolve({ verified: false, error: 'Unknown credential' });
+
+        expect(await pending).toBe(false);
+        expect(snackBar.open).not.toHaveBeenCalled();
+      });
+
+      it('shows no error for an authentication call that failed', async () => {
+        const { store, reply } = backendStoreWithPending(
+          'verifyAuthentication'
+        );
+        const pending = store.verifyAuthentication(authentication);
+
+        store.toggleMode();
+        reply.reject(new TypeError('Failed to fetch'));
+
+        expect(await pending).toBe(false);
+        expect(snackBar.open).not.toHaveBeenCalled();
+      });
+    });
   });
 
   describe('signalling an unknown credential to the browser', () => {
@@ -473,6 +574,27 @@ describe('DemoStore', () => {
     afterEach(() => {
       delete (globalThis as { PublicKeyCredential?: unknown })
         .PublicKeyCredential;
+    });
+
+    it('sends no signal for a rejection that arrives after the mode switched', async () => {
+      let reply!: (value: { verified: boolean; error: string }) => void;
+      backend.verifyRegistration.mockReturnValue(
+        new Promise((resolve) => (reply = resolve))
+      );
+      backend.verifyAuthentication.mockReturnValue(
+        Promise.resolve({ verified: false, error: 'Unknown credential' })
+      );
+      const store = createStore();
+      store.toggleMode();
+      const pendingRegistration = store.verifyRegistration(registration, 'bob');
+      const pendingAuthentication = store.verifyAuthentication(authentication);
+
+      store.toggleMode();
+      reply({ verified: false, error: 'Nope' });
+      await pendingRegistration;
+      await pendingAuthentication;
+
+      expect(signalUnknownCredential).not.toHaveBeenCalled();
     });
 
     it('signals the credential of a registration the backend rejects, with the configured rp id', async () => {
