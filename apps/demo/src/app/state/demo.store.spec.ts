@@ -636,6 +636,82 @@ describe('DemoStore', () => {
         expect(await pending).toBe(false);
         expect(snackBar.open).not.toHaveBeenCalled();
       });
+
+      describe('after a double switch back to the mode it started in', () => {
+        it.each([
+          ['a registration success', 'verifyRegistration', { verified: true }],
+          [
+            'a registration rejection',
+            'verifyRegistration',
+            { verified: false, error: 'Nope' },
+          ],
+          [
+            'an authentication success',
+            'verifyAuthentication',
+            { verified: true, username: 'alice' },
+          ],
+          [
+            'an authentication rejection',
+            'verifyAuthentication',
+            { verified: false, error: 'Unknown credential' },
+          ],
+        ] as const)(
+          'sets nothing and shows nothing for %s',
+          async (_name, method, body) => {
+            const { store, reply } = backendStoreWithPending(method);
+            const pending =
+              method === 'verifyRegistration'
+                ? store.verifyRegistration(registration, 'bob')
+                : store.verifyAuthentication(authentication);
+
+            store.toggleMode();
+            store.toggleMode();
+            reply.resolve(body as never);
+
+            expect(await pending).toBe(false);
+            expect(store.verifiedRegistration()).toBeNull();
+            expect(store.verifiedAuthentication()).toBeNull();
+            expect(snackBar.open).not.toHaveBeenCalled();
+          }
+        );
+
+        it('shows no error for a call that failed', async () => {
+          const { store, reply } =
+            backendStoreWithPending('verifyRegistration');
+          const pending = store.verifyRegistration(registration, 'bob');
+
+          store.toggleMode();
+          store.toggleMode();
+          reply.reject(new TypeError('Failed to fetch'));
+
+          expect(await pending).toBe(false);
+          expect(snackBar.open).not.toHaveBeenCalled();
+        });
+      });
+
+      it.each([
+        ['registration', 'verifyRegistration'],
+        ['authentication', 'verifyAuthentication'],
+      ] as const)(
+        'sends no %s request for a ceremony of an earlier mode session',
+        async (_name, method) => {
+          const store = createStore();
+          store.toggleMode();
+          const earlier = store.modeSession();
+          store.toggleMode();
+          store.toggleMode();
+
+          const verified =
+            method === 'verifyRegistration'
+              ? await store.verifyRegistration(registration, 'bob', earlier)
+              : await store.verifyAuthentication(authentication, earlier);
+
+          expect(verified).toBe(false);
+          expect(backend[method]).not.toHaveBeenCalled();
+          expect(store.verifiedRegistration()).toBeNull();
+          expect(store.verifiedAuthentication()).toBeNull();
+        }
+      );
     });
   });
 
@@ -683,6 +759,23 @@ describe('DemoStore', () => {
       reply({ verified: false, error: 'Nope' });
       await pendingRegistration;
       await pendingAuthentication;
+
+      expect(signalUnknownCredential).not.toHaveBeenCalled();
+    });
+
+    it('sends no signal for a rejection that arrives after a double switch', async () => {
+      let reply!: (value: { verified: boolean; error: string }) => void;
+      backend.verifyAuthentication.mockReturnValue(
+        new Promise((resolve) => (reply = resolve))
+      );
+      const store = createStore();
+      store.toggleMode();
+      const pending = store.verifyAuthentication(authentication);
+
+      store.toggleMode();
+      store.toggleMode();
+      reply({ verified: false, error: 'Unknown credential' });
+      await pending;
 
       expect(signalUnknownCredential).not.toHaveBeenCalled();
     });

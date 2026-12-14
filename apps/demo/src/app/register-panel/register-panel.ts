@@ -58,6 +58,7 @@ export class RegisterPanel {
 
   private registerLocally(): void {
     const form = this.store.registrationForm;
+    const session = this.store.modeSession();
     this.store.isRegistering.set(true);
     this.store.lastRegistrationResult.set(null);
     this.store.verifiedRegistration.set(null);
@@ -90,8 +91,8 @@ export class RegisterPanel {
           name: form.username,
           displayName: form.displayName,
         });
-        // A result shown after a switch to backend mode would mislabel it.
-        if (!this.store.isBackend()) {
+        // An outcome shown after a mode switch would mislabel it.
+        if (this.store.isModeSession(session)) {
           this.store.lastRegistrationResult.set(result);
           this.store.showMessage(
             'Credential created. Local simulation: nothing verified it.'
@@ -100,7 +101,9 @@ export class RegisterPanel {
         this.store.isRegistering.set(false);
       },
       error: (error) => {
-        this.store.handleError('Registration failed', error);
+        if (this.store.isModeSession(session)) {
+          this.store.handleError('Registration failed', error);
+        }
         this.store.isRegistering.set(false);
       },
     });
@@ -109,6 +112,7 @@ export class RegisterPanel {
   private registerWithBackend(): void {
     const form = this.store.registrationForm;
     const { username, displayName } = form;
+    const session = this.store.modeSession();
     this.store.isRegistering.set(true);
     this.store.lastRegistrationResult.set(null);
     this.store.verifiedRegistration.set(null);
@@ -117,11 +121,21 @@ export class RegisterPanel {
       .registerRemote({ username, displayName, preset: form.preset })
       .subscribe({
         next: (result) => {
+          if (!this.store.isModeSession(session)) {
+            this.store.isRegistering.set(false);
+            return;
+          }
           this.store.serverChallenge.set(this.store.extractChallenge(result));
-          void this.finishWithBackend(result, { name: username, displayName });
+          void this.finishWithBackend(
+            result,
+            { name: username, displayName },
+            session
+          );
         },
         error: (error) => {
-          this.store.handleError('Registration failed', error);
+          if (this.store.isModeSession(session)) {
+            this.store.handleError('Registration failed', error);
+          }
           this.store.isRegistering.set(false);
         },
       });
@@ -130,9 +144,10 @@ export class RegisterPanel {
   /** Shows success only when the backend verifies the response. */
   private async finishWithBackend(
     result: RegistrationResponseJSON,
-    names: { name: string; displayName: string }
+    names: { name: string; displayName: string },
+    session: number
   ): Promise<void> {
-    if (await this.store.verifyRegistration(result, names.name)) {
+    if (await this.store.verifyRegistration(result, names.name, session)) {
       this.store.lastRegistrationResult.set(result);
       this.store.saveCredential(result, names);
       this.store.showSuccess('Registration verified by the backend.');

@@ -45,6 +45,7 @@ export class DirectOptions {
       return;
     }
 
+    const session = this.store.modeSession();
     this.store.isDirectRegistering.set(true);
     this.store.verifiedRegistration.set(null);
     const { username, displayName } = this.directOptionsForm;
@@ -84,24 +85,30 @@ export class DirectOptions {
 
     this.webAuthnService.register(customOptions).subscribe({
       next: (result) => {
-        this.store.lastRegistrationResult.set(result);
         this.store.saveCredential(result, {
           name: username,
           displayName,
         });
-        this.store.showMessage(
-          'Credential created. Local simulation: nothing verified it.'
-        );
+        // An outcome shown after a mode switch would mislabel it.
+        if (this.store.isModeSession(session)) {
+          this.store.lastRegistrationResult.set(result);
+          this.store.showMessage(
+            'Credential created. Local simulation: nothing verified it.'
+          );
+        }
         this.store.isDirectRegistering.set(false);
       },
       error: (error) => {
-        this.store.handleError('Registration failed', error);
+        if (this.store.isModeSession(session)) {
+          this.store.handleError('Registration failed', error);
+        }
         this.store.isDirectRegistering.set(false);
       },
     });
   }
 
   protected authenticateWithDirectOptions(): void {
+    const session = this.store.modeSession();
     this.store.isDirectAuthenticating.set(true);
     this.store.verifiedAuthentication.set(null);
 
@@ -121,14 +128,19 @@ export class DirectOptions {
 
     this.webAuthnService.authenticate(customOptions).subscribe({
       next: (result) => {
-        this.store.lastAuthenticationResult.set(result);
-        this.store.showMessage(
-          'Assertion returned. Local simulation: nothing verified it.'
-        );
+        // An outcome shown after a mode switch would mislabel it.
+        if (this.store.isModeSession(session)) {
+          this.store.lastAuthenticationResult.set(result);
+          this.store.showMessage(
+            'Assertion returned. Local simulation: nothing verified it.'
+          );
+        }
         this.store.isDirectAuthenticating.set(false);
       },
       error: (error) => {
-        this.store.handleError('Authentication failed', error);
+        if (this.store.isModeSession(session)) {
+          this.store.handleError('Authentication failed', error);
+        }
         this.store.isDirectAuthenticating.set(false);
       },
     });

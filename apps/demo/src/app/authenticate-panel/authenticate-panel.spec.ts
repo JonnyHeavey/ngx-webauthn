@@ -277,6 +277,119 @@ describe('AuthenticatePanel', () => {
     });
   });
 
+  describe('a ceremony that outlives the mode it started in', () => {
+    const triggers = [
+      ['the button', 'Authenticate with Any'],
+      ['a credential card', ''],
+    ] as const;
+
+    async function start(
+      element: HTMLElement,
+      fixture: ComponentFixture<unknown>,
+      label: string
+    ) {
+      const button = label
+        ? Array.from(element.querySelectorAll('button')).find((b) =>
+            b.textContent?.includes(label)
+          )
+        : element.querySelector<HTMLButtonElement>('.credential-card button');
+      button?.click();
+      await settle(fixture);
+    }
+
+    function expectNothingShown(element: HTMLElement, store: DemoStore): void {
+      expect(store.lastAuthenticationResult()).toBeNull();
+      expect(store.verifiedAuthentication()).toBeNull();
+      expect(store.serverChallenge()).toBeNull();
+      expect(element.querySelector('app-result-view')).toBeNull();
+      expect(snackBar.open).not.toHaveBeenCalled();
+      expect(store.isAuthenticating()).toBe(false);
+    }
+
+    describe.each(triggers)('started from %s', (_name, label) => {
+      it('in backend mode, asks the backend to verify nothing and shows nothing when the options arrive after a switch to local', async () => {
+        const ceremony = new Subject<AuthenticationResponseJSON>();
+        service.authenticateRemote.mockReturnValue(ceremony);
+        const { fixture, element, store } = await render();
+        store.toggleMode();
+        await start(element, fixture, label);
+
+        store.toggleMode();
+        ceremony.next(response);
+        ceremony.complete();
+        await settle(fixture);
+
+        expect(backend.verifyAuthentication).not.toHaveBeenCalled();
+        expectNothingShown(element, store);
+      });
+
+      it.each([
+        ['a success', { verified: true, username: 'alice' }],
+        ['a rejection', { verified: false, error: 'Unknown credential' }],
+      ])(
+        'in backend mode, shows nothing for %s that arrives after a switch to local and back',
+        async (_reply, body) => {
+          let verify!: (reply: object) => void;
+          backend.verifyAuthentication.mockReturnValue(
+            new Promise((resolve) => (verify = resolve))
+          );
+          const { fixture, element, store } = await render();
+          store.toggleMode();
+          await start(element, fixture, label);
+
+          store.toggleMode();
+          store.toggleMode();
+          verify(body);
+          await settle(fixture);
+
+          expectNothingShown(element, store);
+        }
+      );
+
+      it('in backend mode, shows no error for a ceremony that fails after a switch to local', async () => {
+        const ceremony = new Subject<AuthenticationResponseJSON>();
+        service.authenticateRemote.mockReturnValue(ceremony);
+        const { fixture, element, store } = await render();
+        store.toggleMode();
+        await start(element, fixture, label);
+
+        store.toggleMode();
+        ceremony.error(new Error('The server is gone'));
+        await settle(fixture);
+
+        expectNothingShown(element, store);
+      });
+
+      it('in local simulation, shows no result after a switch to backend and back', async () => {
+        const ceremony = new Subject<AuthenticationResponseJSON>();
+        service.authenticate.mockReturnValue(ceremony);
+        const { fixture, element, store } = await render();
+        await start(element, fixture, label);
+
+        store.toggleMode();
+        store.toggleMode();
+        ceremony.next(response);
+        ceremony.complete();
+        await settle(fixture);
+
+        expectNothingShown(element, store);
+      });
+
+      it('in local simulation, shows no error for a ceremony that fails after a switch to backend', async () => {
+        const ceremony = new Subject<AuthenticationResponseJSON>();
+        service.authenticate.mockReturnValue(ceremony);
+        const { fixture, element, store } = await render();
+        await start(element, fixture, label);
+
+        store.toggleMode();
+        ceremony.error(new Error('Broken'));
+        await settle(fixture);
+
+        expectNothingShown(element, store);
+      });
+    });
+  });
+
   describe('passkey autofill', () => {
     let requests: Subject<AuthenticationResponseJSON>[];
 
@@ -435,6 +548,68 @@ describe('AuthenticatePanel', () => {
 
       expect(element.querySelector('app-result-view')).toBeNull();
       expect(successShown()).toBe(false);
+    });
+
+    describe('a request that outlives the mode it started in', () => {
+      async function startBackendRequest() {
+        const rendered = await renderAutofill();
+        rendered.store.toggleMode();
+        await settle(rendered.fixture);
+        await rendered.focus();
+        return rendered;
+      }
+
+      it('asks the backend to verify nothing, and shows nothing, when the options arrive after a switch to local', async () => {
+        const { fixture, element, store } = await startBackendRequest();
+
+        store.toggleMode();
+        requests[0].next(response);
+        await settle(fixture);
+
+        expect(backend.verifyAuthentication).not.toHaveBeenCalled();
+        expect(store.lastAuthenticationResult()).toBeNull();
+        expect(store.verifiedAuthentication()).toBeNull();
+        expect(store.serverChallenge()).toBeNull();
+        expect(element.querySelector('app-result-view')).toBeNull();
+        expect(snackBar.open).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['a success', { verified: true, username: 'alice' }],
+        ['a rejection', { verified: false, error: 'Unknown credential' }],
+      ])(
+        'shows nothing for %s that arrives after a switch to local and back',
+        async (_reply, body) => {
+          let verify!: (reply: object) => void;
+          backend.verifyAuthentication.mockReturnValue(
+            new Promise((resolve) => (verify = resolve))
+          );
+          const { fixture, element, store } = await startBackendRequest();
+          requests[0].next(response);
+          await settle(fixture);
+
+          store.toggleMode();
+          store.toggleMode();
+          verify(body);
+          await settle(fixture);
+
+          expect(store.lastAuthenticationResult()).toBeNull();
+          expect(store.verifiedAuthentication()).toBeNull();
+          expect(element.querySelector('app-result-view')).toBeNull();
+          expect(snackBar.open).not.toHaveBeenCalled();
+        }
+      );
+
+      it('shows no failure under the field when the request fails after a switch to local', async () => {
+        const { fixture, element, store } = await startBackendRequest();
+
+        store.toggleMode();
+        requests[0].error(new Error('The server is gone'));
+        await settle(fixture);
+
+        expect(element.textContent).not.toContain('Passkey autofill failed');
+        expect(snackBar.open).not.toHaveBeenCalled();
+      });
     });
 
     it('ignores the error of a request that another ceremony aborted', async () => {

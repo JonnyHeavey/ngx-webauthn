@@ -119,6 +119,7 @@ export class AuthenticatePanel {
   }
 
   private authenticateLocally(credentialId?: string): void {
+    const session = this.store.modeSession();
     this.store.isAuthenticating.set(true);
     this.store.lastAuthenticationResult.set(null);
     this.store.verifiedAuthentication.set(null);
@@ -142,14 +143,16 @@ export class AuthenticatePanel {
 
     this.webAuthnService.authenticate(options).subscribe({
       next: (result) => {
-        // A result shown after a switch to backend mode would mislabel it.
-        if (!this.store.isBackend()) {
+        // An outcome shown after a mode switch would mislabel it.
+        if (this.store.isModeSession(session)) {
           this.showLocalResult(result);
         }
         this.store.isAuthenticating.set(false);
       },
       error: (error) => {
-        this.store.handleError('Authentication failed', error);
+        if (this.store.isModeSession(session)) {
+          this.store.handleError('Authentication failed', error);
+        }
         this.store.isAuthenticating.set(false);
       },
     });
@@ -157,6 +160,7 @@ export class AuthenticatePanel {
 
   private authenticateWithBackend(credentialId?: string): void {
     const form = this.store.registrationForm;
+    const session = this.store.modeSession();
     this.store.isAuthenticating.set(true);
     this.store.lastAuthenticationResult.set(null);
     this.store.verifiedAuthentication.set(null);
@@ -169,11 +173,17 @@ export class AuthenticatePanel {
       })
       .subscribe({
         next: (result) => {
+          if (!this.store.isModeSession(session)) {
+            this.store.isAuthenticating.set(false);
+            return;
+          }
           this.store.serverChallenge.set(this.store.extractChallenge(result));
-          void this.finishWithBackend(result);
+          void this.finishWithBackend(result, session);
         },
         error: (error) => {
-          this.store.handleError('Authentication failed', error);
+          if (this.store.isModeSession(session)) {
+            this.store.handleError('Authentication failed', error);
+          }
           this.store.isAuthenticating.set(false);
         },
       });
@@ -181,16 +191,18 @@ export class AuthenticatePanel {
 
   /** Shows success only when the backend verifies the response. */
   private async finishWithBackend(
-    result: AuthenticationResponseJSON
+    result: AuthenticationResponseJSON,
+    session: number
   ): Promise<void> {
-    await this.verifyAndShow(result);
+    await this.verifyAndShow(result, session);
     this.store.isAuthenticating.set(false);
   }
 
   private async verifyAndShow(
-    result: AuthenticationResponseJSON
+    result: AuthenticationResponseJSON,
+    session: number
   ): Promise<void> {
-    if (await this.store.verifyAuthentication(result)) {
+    if (await this.store.verifyAuthentication(result, session)) {
       this.store.lastAuthenticationResult.set(result);
       this.store.showSuccess('Authentication verified by the backend.');
     }
@@ -217,14 +229,18 @@ export class AuthenticatePanel {
    */
   private startAutofill(mode: DemoMode): Subscription {
     const ceremony = { mediation: 'conditional' } as const;
+    const session = this.store.modeSession();
     const next = (result: AuthenticationResponseJSON) => {
+      if (!this.store.isModeSession(session)) {
+        return;
+      }
       this.store.lastAuthenticationResult.set(null);
       if (mode === 'local') {
         this.showLocalResult(result);
         return;
       }
       this.store.serverChallenge.set(this.store.extractChallenge(result));
-      void this.verifyAndShow(result);
+      void this.verifyAndShow(result, session);
     };
     // Another ceremony aborts the request, and the browser refuses it when
     // the user dismisses the field or the request times out. Neither is a fault.
@@ -232,6 +248,7 @@ export class AuthenticatePanel {
     // sign-in, so it raises no error message.
     const error = (reason: unknown) => {
       if (
+        this.store.isModeSession(session) &&
         !(reason instanceof CeremonyAbortedError) &&
         !(reason instanceof CeremonyNotAllowedError)
       ) {

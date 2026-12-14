@@ -189,6 +189,105 @@ describe('RegisterPanel', () => {
     });
   });
 
+  describe('a ceremony that outlives the mode it started in', () => {
+    it('in backend mode, asks the backend to verify nothing and shows nothing when the options arrive after a switch to local', async () => {
+      const ceremony = new Subject<RegistrationResponseJSON>();
+      service.registerRemote.mockReturnValue(ceremony);
+      const { fixture, element, click, store } = render();
+      store.toggleMode();
+      await click();
+
+      store.toggleMode();
+      ceremony.next(response);
+      ceremony.complete();
+      await settle(fixture);
+
+      expect(backend.verifyRegistration).not.toHaveBeenCalled();
+      expect(store.lastRegistrationResult()).toBeNull();
+      expect(store.verifiedRegistration()).toBeNull();
+      expect(store.serverChallenge()).toBeNull();
+      expect(store.storedCredentials()).toEqual([]);
+      expect(element.querySelector('app-result-view')).toBeNull();
+      expect(snackBar.open).not.toHaveBeenCalled();
+      expect(store.isRegistering()).toBe(false);
+    });
+
+    it.each([
+      ['a success', { verified: true }],
+      ['a rejection', { verified: false, error: 'Nope' }],
+    ])(
+      'in backend mode, shows nothing for %s that arrives after a switch to local and back',
+      async (_name, reply) => {
+        let verify!: (reply: { verified: boolean; error?: string }) => void;
+        backend.verifyRegistration.mockReturnValue(
+          new Promise((resolve) => (verify = resolve))
+        );
+        const { fixture, element, click, store } = render();
+        store.toggleMode();
+        await click();
+
+        store.toggleMode();
+        store.toggleMode();
+        verify(reply);
+        await settle(fixture);
+
+        expect(store.lastRegistrationResult()).toBeNull();
+        expect(store.verifiedRegistration()).toBeNull();
+        expect(store.storedCredentials()).toEqual([]);
+        expect(element.querySelector('app-result-view')).toBeNull();
+        expect(snackBar.open).not.toHaveBeenCalled();
+        expect(store.isRegistering()).toBe(false);
+      }
+    );
+
+    it('in backend mode, shows no error for a ceremony that fails after a switch to local', async () => {
+      const ceremony = new Subject<RegistrationResponseJSON>();
+      service.registerRemote.mockReturnValue(ceremony);
+      const { fixture, click, store } = render();
+      store.toggleMode();
+      await click();
+
+      store.toggleMode();
+      ceremony.error(new Error('The server is gone'));
+      await settle(fixture);
+
+      expect(snackBar.open).not.toHaveBeenCalled();
+      expect(store.isRegistering()).toBe(false);
+    });
+
+    it('in local simulation, shows no error for a ceremony that fails after a switch to backend', async () => {
+      const ceremony = new Subject<RegistrationResponseJSON>();
+      service.register.mockReturnValue(ceremony);
+      const { fixture, click, store } = render();
+      await click();
+
+      store.toggleMode();
+      ceremony.error(new Error('Broken'));
+      await settle(fixture);
+
+      expect(snackBar.open).not.toHaveBeenCalled();
+      expect(store.isRegistering()).toBe(false);
+    });
+
+    it('in local simulation, still saves the credential but shows no result after a switch to backend and back', async () => {
+      const ceremony = new Subject<RegistrationResponseJSON>();
+      service.register.mockReturnValue(ceremony);
+      const { fixture, click, store } = render();
+      await click();
+
+      store.toggleMode();
+      store.toggleMode();
+      ceremony.next(response);
+      ceremony.complete();
+      await settle(fixture);
+
+      expect(store.storedCredentials().map((c) => c.id)).toEqual(['cred-1']);
+      expect(store.lastRegistrationResult()).toBeNull();
+      expect(snackBar.open).not.toHaveBeenCalled();
+      expect(store.isRegistering()).toBe(false);
+    });
+  });
+
   describe('while a ceremony started in another panel is pending', () => {
     it.each([
       ['isAuthenticating'],

@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { WEBAUTHN_CONFIG, WebAuthnService } from 'ngx-webauthn';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { BackendClient } from '../state/backend-client';
 import { DemoStore } from '../state/demo.store';
 import { DirectOptions } from './direct-options';
@@ -31,7 +31,10 @@ describe('DirectOptions', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: WebAuthnService, useValue: service },
-        { provide: BackendClient, useValue: {} },
+        {
+          provide: BackendClient,
+          useValue: { health: jest.fn().mockResolvedValue({ status: 'ok' }) },
+        },
         { provide: MatSnackBar, useValue: { open: jest.fn() } },
         {
           provide: WEBAUTHN_CONFIG,
@@ -177,6 +180,67 @@ describe('DirectOptions', () => {
 
     expect(store.verifiedRegistration()).toBeNull();
     expect(store.verifiedAuthentication()).toBeNull();
+  });
+
+  describe('a ceremony that outlives the mode it started in', () => {
+    it('saves the credential the browser created but shows no result or message after a mode switch', async () => {
+      const ceremony = new Subject<RegistrationResponseJSON>();
+      service.register.mockReturnValue(ceremony);
+      const { fixture, store } = render();
+      const showMessage = jest.spyOn(store, 'showMessage');
+      await settle(fixture);
+      press(fixture, 'Register with Direct Options');
+
+      store.toggleMode();
+      ceremony.next(response);
+      ceremony.complete();
+      await settle(fixture);
+
+      expect(store.storedCredentials().map((c) => c.id)).toEqual(['new-cred']);
+      expect(store.lastRegistrationResult()).toBeNull();
+      expect(showMessage).not.toHaveBeenCalled();
+      expect(store.isDirectRegistering()).toBe(false);
+    });
+
+    it('shows no result or message for an assertion that arrives after a mode switch', async () => {
+      const ceremony = new Subject<AuthenticationResponseJSON>();
+      service.authenticate.mockReturnValue(ceremony);
+      const { fixture, store } = render();
+      const showMessage = jest.spyOn(store, 'showMessage');
+      await settle(fixture);
+      press(fixture, 'Authenticate with Direct Options');
+
+      store.toggleMode();
+      ceremony.next({} as AuthenticationResponseJSON);
+      ceremony.complete();
+      await settle(fixture);
+
+      expect(store.lastAuthenticationResult()).toBeNull();
+      expect(showMessage).not.toHaveBeenCalled();
+      expect(store.isDirectAuthenticating()).toBe(false);
+    });
+
+    it.each([
+      ['register', 'Register with Direct Options'],
+      ['authenticate', 'Authenticate with Direct Options'],
+    ] as const)(
+      'shows no error for a %s ceremony that fails after a mode switch',
+      async (method, label) => {
+        const ceremony = new Subject<never>();
+        service[method].mockReturnValue(ceremony);
+        const { fixture, store } = render();
+        const handleError = jest.spyOn(store, 'handleError');
+        await settle(fixture);
+        press(fixture, label);
+
+        store.toggleMode();
+        ceremony.error(new Error('Broken'));
+        await settle(fixture);
+
+        expect(handleError).not.toHaveBeenCalled();
+        expect(store.ceremonyPending()).toBe(false);
+      }
+    );
   });
 
   describe('while a ceremony started in another panel is pending', () => {

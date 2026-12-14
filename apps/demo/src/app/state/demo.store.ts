@@ -133,6 +133,8 @@ export class DemoStore {
   private healthTimer: ReturnType<typeof setInterval> | undefined;
   /** Counts the health checks and the mode switches; see `checkBackendConnection`. */
   private healthCheckCount = 0;
+  /** Counts the mode switches; see `modeSession`. */
+  private modeSwitchCount = 0;
 
   constructor() {
     this.loadSupport();
@@ -179,6 +181,7 @@ export class DemoStore {
     const next: DemoMode = this.isBackend() ? 'local' : 'backend';
     this.mode.set(next);
     this.healthCheckCount++; // a check still in flight belongs to the session that ended
+    this.modeSwitchCount++;
     this.clearResults();
 
     if (next === 'backend') {
@@ -190,6 +193,21 @@ export class DemoStore {
       this.stopHealthPolling();
       this.serverChallenge.set(null);
     }
+  }
+
+  /**
+   * The mode session a ceremony starts in. Every mode switch ends it, even a
+   * switch back to the same mode, so that a ceremony the visitor started
+   * earlier can tell, at each later step, that its outcome no longer belongs
+   * on screen: capture it when the visitor starts the ceremony and ask
+   * `isModeSession` before showing anything.
+   */
+  modeSession(): number {
+    return this.modeSwitchCount;
+  }
+
+  isModeSession(session: number): boolean {
+    return session === this.modeSwitchCount;
   }
 
   /**
@@ -227,18 +245,22 @@ export class DemoStore {
   /**
    * Sends the response to the backend. The success state is set only when the
    * backend says `verified: true`; a rejection or a failed call leaves it null.
-   * A reply that arrives after the mode switched belongs to a ceremony the
-   * switch left behind: it sets nothing, shows nothing and returns false.
+   * A ceremony that outlives its mode session, by default the one running when
+   * this is called, sends nothing, sets nothing, shows nothing and returns
+   * false.
    */
   async verifyRegistration(
     response: RegistrationResponseJSON,
-    username: string
+    username: string,
+    session = this.modeSession()
   ): Promise<boolean> {
+    if (!this.isModeSession(session)) {
+      return false;
+    }
     this.verifiedRegistration.set(null);
-    const mode = this.mode();
     try {
       const reply = await this.backend.verifyRegistration(response);
-      if (this.mode() !== mode) {
+      if (!this.isModeSession(session)) {
         return false;
       }
       if (!reply.verified) {
@@ -250,7 +272,7 @@ export class DemoStore {
       this.verifiedRegistration.set({ username });
       return true;
     } catch (error) {
-      if (this.mode() !== mode) {
+      if (!this.isModeSession(session)) {
         return false;
       }
       this.handleError('Registration could not be verified', error);
@@ -260,13 +282,16 @@ export class DemoStore {
 
   /** As `verifyRegistration`; the backend names the user it signed in. */
   async verifyAuthentication(
-    response: AuthenticationResponseJSON
+    response: AuthenticationResponseJSON,
+    session = this.modeSession()
   ): Promise<boolean> {
+    if (!this.isModeSession(session)) {
+      return false;
+    }
     this.verifiedAuthentication.set(null);
-    const mode = this.mode();
     try {
       const reply = await this.backend.verifyAuthentication(response);
-      if (this.mode() !== mode) {
+      if (!this.isModeSession(session)) {
         return false;
       }
       if (!reply.verified) {
@@ -276,7 +301,7 @@ export class DemoStore {
       this.verifiedAuthentication.set({ username: reply.username ?? '' });
       return true;
     } catch (error) {
-      if (this.mode() !== mode) {
+      if (!this.isModeSession(session)) {
         return false;
       }
       this.handleError('Authentication could not be verified', error);
