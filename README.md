@@ -1,730 +1,370 @@
-# NgxWebauthn
+# ngx-webauthn
 
-A powerful Angular library for WebAuthn (Web Authentication API) integration that provides a clean, type-safe abstraction over the native WebAuthn API. Features direct support for standard WebAuthn types with an optional preset system for common scenarios.
+[![CI](https://github.com/JonnyHeavey/ngx-webauthn/actions/workflows/ci.yml/badge.svg)](https://github.com/JonnyHeavey/ngx-webauthn/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/ngx-webauthn)](https://www.npmjs.com/package/ngx-webauthn)
+[![licence: MIT](https://img.shields.io/npm/l/ngx-webauthn)](LICENSE)
 
-## Features
+An Angular service for passkey (WebAuthn) registration and sign-in. It takes the browser's own option types, returns the browser's standard JSON response, and wraps each ceremony in an RxJS Observable that you can cancel. [Try the live demo](https://jonnyheavey.github.io/ngx-webauthn/).
 
-- 🔐 **Complete WebAuthn Support**: Full registration and authentication flows
-- 🛡️ **Type Safety**: Direct support for native WebAuthn types with full TypeScript support
-- 📱 **Cross-Platform**: Works with platform authenticators, security keys, and mobile devices
-- 🔄 **RxJS Integration**: Observable-based API for reactive applications
-- 🧩 **Flexible API**: Use native WebAuthn options directly or simplified presets
-- ⚡ **Error Handling**: Structured error types with meaningful messages
-- 🎯 **Preset System**: Optional pre-configured setups for common patterns (passkeys, 2FA, device-bound)
-- 📖 **Transparent**: All preset configurations are exported as inspectable constants
+## What it does and does not do
 
-🌟 [Try the live demo](https://jonnyheavey.github.io/ngx-webauthn/) 🌟
+It does:
 
-## Quick Start
+- Run `navigator.credentials.create()` and `get()` as cold Observables. Subscribing starts the ceremony; unsubscribing aborts it.
+- Accept `PublicKeyCredentialCreationOptions` and `PublicKeyCredentialRequestOptions`, or their JSON forms (what a server sends), and return `RegistrationResponseJSON` and `AuthenticationResponseJSON`, ready to send back to the server.
+- Fetch options from your server and run the ceremony in one call (`registerRemote`, `authenticateRemote`).
+- Start passkey autofill (conditional mediation) and abort it when another ceremony starts.
+- Turn browser failures into typed errors.
+- Offer three presets (`passkey`, `externalSecurityKey`, `platformAuthenticator`) that build options from a short config.
 
-### Installation
+It does not:
+
+- Verify anything. A passkey login is only as safe as the server that checks the response. You need a server that issues challenges and verifies responses, for example with [`@simplewebauthn/server`](https://simplewebauthn.dev/docs/packages/server). The [demo backend](apps/webauthn-backend/README.md) is a working example.
+- Make challenges or user handles. The server makes both (see [Rules every example follows](#rules-every-example-follows)).
+- Store credentials, manage sessions or sign users in to your app.
+- Work without a browser that supports WebAuthn. Use `isSupported()` or `getSupport()` to test first.
+
+## Compatibility
+
+| ngx-webauthn | Angular                               | RxJS   |
+| ------------ | ------------------------------------- | ------ |
+| 2.x          | 22                                    | ^7.8.1 |
+| 1.x          | 21 (22 also satisfies its peer range) | ^7.8.1 |
+
+This README documents the 2.x API. A 1.x install has a different API; see [Migrating from 1.0](#migrating-from-10).
+
+The browser needs WebAuthn (`window.PublicKeyCredential` and `navigator.credentials`) and a secure context: HTTPS, or `localhost`. The library uses the browser's own `parse*FromJSON` and `toJSON()` where they exist and work, and converts the same fields itself where they do not, so `isSupported()` is true exactly where every input form works.
+
+## Install
 
 ```bash
 npm install ngx-webauthn
 ```
 
-### Setup
+On Angular 21, install the 1.x line instead: `npm install ngx-webauthn@1`.
 
-Add the provider to your Angular application:
+## Set up
+
+Provide the library once, with your relying party. `id` is the domain that scopes your credentials; set it deliberately, because it decides which credentials a user can sign in with. When it is absent the browser uses the page's host.
 
 ```typescript
-// main.ts
+import { provideHttpClient } from '@angular/common/http';
+import { ApplicationConfig } from '@angular/core';
 import { provideWebAuthn } from 'ngx-webauthn';
 
-bootstrapApplication(AppComponent, {
+export const appConfig: ApplicationConfig = {
   providers: [
+    provideHttpClient(),
     provideWebAuthn({
-      defaultTimeout: 60000, // Optional configuration
+      relyingParty: { name: 'Example', id: 'example.com' },
+      // Only for registerRemote and authenticateRemote:
+      remoteEndpoints: {
+        registration: 'https://example.com/api/webauthn/register/options',
+        authentication: 'https://example.com/api/webauthn/authenticate/options',
+      },
     }),
   ],
-});
+};
 ```
 
-### Simple Usage
+The remote methods use your application's `HttpClient`, so interceptors you register with `provideHttpClient(withInterceptors(...))` apply to the options request. See [Configuration](#configuration) for the other settings.
 
-Choose between native WebAuthn types or simplified presets:
+## Rules every example follows
 
-#### ⚠️ Security Note
+These come from the WebAuthn specification, and the examples below keep to them.
 
-**Important: In production, WebAuthn challenges and RP configuration should come from your server.**
+1. **The server makes the challenge** (WebAuthn Level 3, section 13.4.3). A challenge made in the browser proves nothing, because an attacker who controls the browser controls the challenge too. The server issues each challenge, accepts it once and verifies the response against it.
+2. **The server makes the user handle** (`user.id`) (section 14.6.1). It is random, up to 64 bytes, stored with the account, and holds no personal data: not the username, not an email address.
+3. **Send the whole response to the server.** Send the `RegistrationResponseJSON` or `AuthenticationResponseJSON` as it is. The server parses `attestationObject` and checks the signature itself. Never store a public key or credential id that the client names separately, because the client can send any value.
+4. **Enforce user verification on the server.** See [User verification](#user-verification).
 
-The examples in this documentation generate challenges and configure RP data client-side for demonstration purposes. However, in a production environment:
+## Register a passkey
 
-- **Challenges** must be generated by your server to prevent replay attacks
-- **RP configuration** should come from your server's configuration
-- **User data** should be validated and provided by your backend
-
-For a complete example of proper server-side integration, see the [demo application's backend](apps/webauthn-backend/README.md).
+The shortest route is `registerRemote`. It posts the body you give it to your registration endpoint, treats the reply as `PublicKeyCredentialCreationOptionsJSON`, runs the ceremony and emits the response. You then send that response to your server.
 
 ```typescript
-import { Component, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, switchMap } from 'rxjs';
 import { WebAuthnService } from 'ngx-webauthn';
 
-@Component({...})
-export class MyComponent {
-  private webAuthn = inject(WebAuthnService);
-
-  // Native WebAuthn approach - full control
-  registerNative() {
-    const rpConfig = {
-      name: 'My App',
-      id: 'myapp.com'
-    };
-
-    const user = {
-      id: new TextEncoder().encode('user123'),
-      name: 'john.doe@example.com',
-      displayName: 'John Doe',
-    };
-
-    const challenge = crypto.getRandomValues(new Uint8Array(32));
-
-    this.webAuthn.register({
-      rp: rpConfig,
-      user: user,
-      challenge: challenge,
-      pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
-    }).subscribe({
-      next: (result) => console.log('Registration successful:', result),
-      error: (error) => console.error('Registration failed:', error)
-    });
-  }
-
-  // Preset approach - simplified
-  registerPreset() {
-    const rpConfig = { name: 'My App' };
-
-    this.webAuthn.register({
-      username: 'john.doe@example.com',
-      preset: 'passkey',
-      rp: rpConfig
-    }).subscribe({
-      next: (result) => console.log('Registration successful:', result),
-      error: (error) => console.error('Registration failed:', error)
-    });
-  }
-}
-```
-
-For detailed usage examples and advanced patterns, see [Usage Examples](#usage-examples).
-
-## Usage Examples
-
-### Basic Usage with Native WebAuthn Types
-
-The library provides direct support for standard WebAuthn types, giving you full control over the authentication process:
-
-```typescript
-import { Component, inject } from '@angular/core';
-import { WebAuthnService } from 'ngx-webauthn';
-
-@Component({...})
-export class MyComponent {
-  private webAuthn = inject(WebAuthnService);
-
-  // Using native WebAuthn creation options
-  registerWithNativeOptions() {
-    const rpConfig = {
-      name: 'My App',
-      id: 'myapp.com'
-    };
-
-    const user = {
-      id: new TextEncoder().encode('user123'),
-      name: 'john.doe@example.com',
-      displayName: 'John Doe',
-    };
-
-    const challenge = crypto.getRandomValues(new Uint8Array(32));
-
-    const creationOptions: PublicKeyCredentialCreationOptions = {
-      rp: rpConfig,
-      user: user,
-      challenge: challenge,
-      pubKeyCredParams: [
-        { type: 'public-key', alg: -7 },  // ES256
-        { type: 'public-key', alg: -257 }, // RS256
-      ],
-      authenticatorSelection: {
-        authenticatorAttachment: 'platform',
-        userVerification: 'required',
-        residentKey: 'required',
-      },
-      timeout: 60000,
-      attestation: 'direct',
-    };
-
-    this.webAuthn.register(creationOptions).subscribe({
-      next: (result) => console.log('Registration successful:', result),
-      error: (error) => console.error('Registration failed:', error)
-    });
-  }
-
-  // Using JSON WebAuthn options (base64url encoded)
-  registerWithJsonOptions() {
-    const rpConfig = {
-      name: 'My App',
-      id: 'myapp.com'
-    };
-
-    const user = {
-      id: 'dXNlcjEyMw', // base64url encoded 'user123'
-      name: 'john.doe@example.com',
-      displayName: 'John Doe',
-    };
-
-    const challenge = 'Y2hhbGxlbmdlMTIzNDU2Nzg5MA'; // base64url encoded challenge
-
-    const jsonOptions: PublicKeyCredentialCreationOptionsJSON = {
-      rp: rpConfig,
-      user: user,
-      challenge: challenge,
-      pubKeyCredParams: [
-        { type: 'public-key', alg: -7 },
-        { type: 'public-key', alg: -257 },
-      ],
-      authenticatorSelection: {
-        authenticatorAttachment: 'cross-platform',
-        userVerification: 'preferred',
-        residentKey: 'discouraged',
-      },
-      timeout: 60000,
-      attestation: 'none',
-    };
-
-    this.webAuthn.register(jsonOptions).subscribe({
-      next: (result) => console.log('Registration successful:', result),
-      error: (error) => console.error('Registration failed:', error)
-    });
-  }
-
-  // Authentication with native options
-  authenticateWithNativeOptions() {
-    const challenge = crypto.getRandomValues(new Uint8Array(32));
-
-    const allowCredentials = [
-      {
-        type: 'public-key',
-        id: new TextEncoder().encode('credential-id'),
-        transports: ['usb', 'nfc'],
-      },
-    ];
-
-    const requestOptions: PublicKeyCredentialRequestOptions = {
-      challenge: challenge,
-      allowCredentials: allowCredentials,
-      userVerification: 'preferred',
-      timeout: 60000,
-    };
-
-    this.webAuthn.authenticate(requestOptions).subscribe({
-      next: (result) => console.log('Authentication successful:', result),
-      error: (error) => console.error('Authentication failed:', error)
-    });
-  }
-}
-```
-
-### Simplified Preset System
-
-For common scenarios, the library provides an optional preset system that handles the complexity for you:
-
-```typescript
-import { Component, inject } from '@angular/core';
-import { WebAuthnService } from 'ngx-webauthn';
-
-@Component({...})
-export class MyComponent {
-  private webAuthn = inject(WebAuthnService);
-
-  // Simple passkey registration using presets
-  registerPasskey() {
-    const rpConfig = { name: 'My App' };
-
-    this.webAuthn.register({
-      username: 'john.doe@example.com',
-      preset: 'passkey',
-      rp: rpConfig
-    }).subscribe({
-      next: (result) => console.log('Registration successful:', result),
-      error: (error) => console.error('Registration failed:', error)
-    });
-  }
-
-  // Second factor registration using presets
-  registerSecondFactor() {
-    const rpConfig = { name: 'My App' };
-
-    this.webAuthn.register({
-      username: 'john.doe@example.com',
-      preset: 'externalSecurityKey',
-      rp: rpConfig
-    }).subscribe({
-      next: (result) => console.log('Second factor registered:', result),
-      error: (error) => console.error('Registration failed:', error)
-    });
-  }
-
-  // Simple authentication using presets
-  authenticate() {
-    this.webAuthn.authenticate({
-      preset: 'passkey'
-    }).subscribe({
-      next: (result) => console.log('Authentication successful:', result),
-      error: (error) => console.error('Authentication failed:', error)
-    });
-  }
-}
-```
-
-### Common Integration Patterns
-
-#### Passwordless Authentication with Passkeys
-
-Implement a modern passwordless authentication flow using passkeys:
-
-```typescript
 @Injectable({ providedIn: 'root' })
-export class AuthService {
-  private webAuthn = inject(WebAuthnService);
+export class PasskeyService {
+  private readonly webAuthn = inject(WebAuthnService);
+  private readonly http = inject(HttpClient);
 
-  // Register a new passkey for passwordless login
-  registerPasskey(email: string, displayName: string) {
-    const rpConfig = { name: 'My App', id: window.location.hostname };
-
-    return this.webAuthn.register({
-      username: email,
-      displayName,
-      preset: 'passkey',
-      rp: rpConfig,
-    });
-  }
-
-  // Authenticate with passkey (passwordless)
-  loginWithPasskey() {
-    return this.webAuthn.authenticate({
-      preset: 'passkey',
-    });
+  register(username: string): Observable<{ verified: boolean }> {
+    return this.webAuthn.registerRemote({ username }).pipe(switchMap((response) => this.http.post<{ verified: boolean }>('/api/webauthn/register/verify', { response })));
   }
 }
 ```
 
-#### Two-Factor Authentication (2FA) with Security Keys
-
-Add a second factor using external security keys:
+To call your server yourself, fetch the options and pass them to `register`. A string `challenge` marks the options as JSON, and the library decodes them.
 
 ```typescript
-@Component({...})
-export class TwoFactorSetupComponent {
-  private webAuthn = inject(WebAuthnService);
+register(username: string): Observable<{ verified: boolean }> {
+  return this.http
+    .post<PublicKeyCredentialCreationOptionsJSON>(
+      '/api/webauthn/register/options',
+      { username }
+    )
+    .pipe(
+      switchMap((options) => this.webAuthn.register(options)),
+      switchMap((response) =>
+        this.http.post<{ verified: boolean }>(
+          '/api/webauthn/register/verify',
+          { response }
+        )
+      )
+    );
+}
+```
 
-  // Register security key as second factor
-  addSecurityKey(userId: string) {
-    const rpConfig = { name: 'My App' };
+## Sign in
 
-    this.webAuthn.register({
-      username: userId,
-      preset: 'externalSecurityKey',
-      rp: rpConfig
-    }).subscribe({
-      next: (result) => {
-        // Send credential ID to server for storage
-        this.saveCredentialToServer(result.credentialId);
+```typescript
+signIn(): Observable<{ verified: boolean; username?: string }> {
+  return this.http
+    .post<PublicKeyCredentialRequestOptionsJSON>(
+      '/api/webauthn/authenticate/options',
+      {}
+    )
+    .pipe(
+      switchMap((options) => this.webAuthn.authenticate(options)),
+      switchMap((response) =>
+        this.http.post<{ verified: boolean; username?: string }>(
+          '/api/webauthn/authenticate/verify',
+          { response }
+        )
+      )
+    );
+}
+```
+
+`authenticateRemote()` does the first two steps through `remoteEndpoints.authentication`.
+
+## Passkey autofill
+
+With `mediation: 'conditional'` the browser offers the user's saved passkeys on an input marked `autocomplete="username webauthn"`. The request stays pending until the user picks one. Test support first.
+
+```html
+<input type="text" name="username" autocomplete="username webauthn" />
+```
+
+```typescript
+import { Subscription, switchMap } from 'rxjs';
+import { CeremonyAbortedError, WebAuthnService } from 'ngx-webauthn';
+
+startAutofill(): Subscription {
+  return this.http
+    .post<PublicKeyCredentialRequestOptionsJSON>('/api/webauthn/authenticate/options', {})
+    .pipe(
+      switchMap((options) =>
+        this.webAuthn.authenticate(options, { mediation: 'conditional' })
+      ),
+      switchMap((response) =>
+        this.http.post('/api/webauthn/authenticate/verify', { response })
+      )
+    )
+    .subscribe({
+      next: (result) => console.log('Signed in', result),
+      error: (error: unknown) => {
+        // Starting any other ceremony aborts the pending autofill request.
+        if (error instanceof CeremonyAbortedError) {
+          return;
+        }
+        console.error(error);
       },
-      error: (error) => console.error('Security key registration failed:', error)
     });
-  }
-
-  // Authenticate with security key (after password)
-  verifySecurityKey(credentialId: string) {
-    const allowCredentials = [credentialId];
-
-    this.webAuthn.authenticate({
-      preset: 'externalSecurityKey',
-      allowCredentials: allowCredentials
-    }).subscribe({
-      next: (result) => {
-        // Verify signature with server
-        this.verifyWithServer(result);
-      }
-    });
-  }
 }
 ```
 
-#### Device-Bound Credentials for High Security
+Call `getSupport()` and start the request only when `isConditionalMediationAvailable` is true; the library does not check, and an unsupported browser rejects the request with its own error. The service keeps one conditional request. A second one aborts the first. A modal `register` or `authenticate` aborts it too, so **ignore `CeremonyAbortedError` on the autofill subscription**. It is the expected end of that request, not a failure. If you want the request back after the modal ceremony ends, start it again.
 
-Create device-bound credentials that require platform authenticators:
+## Cancel a ceremony
+
+Unsubscribing closes the browser prompt. To cancel from elsewhere, pass an `AbortSignal` in the second argument. An aborted signal errors the Observable with `CeremonyAbortedError`, and a signal that is already aborted at subscribe never reaches the browser.
 
 ```typescript
-@Component({...})
-export class HighSecurityComponent {
-  private webAuthn = inject(WebAuthnService);
+const controller = new AbortController();
 
-  // Register device-bound credential
-  registerDeviceBound(userId: string) {
-    const rpConfig = { name: 'Secure App' };
+this.webAuthn.authenticate(options, { signal: controller.signal }).subscribe({ error: (error) => console.log(error) });
 
-    this.webAuthn.register({
-      username: userId,
-      preset: 'platformAuthenticator',
-      rp: rpConfig
-    }).subscribe({
-      next: (result) => {
-        // Credential is bound to this device only
-        console.log('Device-bound credential registered');
-      }
-    });
-  }
-
-  // Authenticate with device-bound credential
-  authenticateDeviceBound() {
-    this.webAuthn.authenticate({
-      preset: 'platformAuthenticator'
-    }).subscribe({
-      next: (result) => {
-        // User verified with biometrics/PIN
-        console.log('Device-bound authentication successful');
-      }
-    });
-  }
-}
+controller.abort(); // errors with CeremonyAbortedError
 ```
 
-## Advanced Topics
+In a component, `takeUntilDestroyed()` from `@angular/core/rxjs-interop` ends a ceremony when the component is destroyed.
 
-### Available Presets
+## Presets and builders
 
-For convenience, the library includes presets for common WebAuthn scenarios:
+A preset sets sensible defaults for a common case. The builders turn a short config into native options, which you pass to `register` or `authenticate`. The builders do not call the server: the `challenge` and the `userId` come from it.
 
-#### `passkey`
-
-**Modern passwordless, cross-device credentials**
-
-- Requires resident keys (discoverable credentials)
-- Prefers user verification but doesn't require it
-- Works with both platform and cross-platform authenticators
-- Supports credential syncing across devices
-
-#### `externalSecurityKey`
-
-**External security key as second factor after password**
-
-- Discourages resident keys (server-side credential storage)
-- Prefers user verification
-- Favors cross-platform authenticators (USB/NFC security keys)
-- Credentials typically not synced between devices
-
-#### `platformAuthenticator`
-
-**High-security, platform authenticator credentials**
-
-- Requires platform authenticators (built-in biometrics/PIN)
-- Requires resident keys for discoverability
-- Requires user verification (biometric/PIN)
-- Credentials bound to specific device (no syncing)
-
-#### Preset with Overrides
+| Preset                  | Credential                                                | Resident key | User verification |
+| ----------------------- | --------------------------------------------------------- | ------------ | ----------------- |
+| `passkey`               | Synced or device-bound; platform or cross-platform        | required     | preferred         |
+| `externalSecurityKey`   | Hardware key as a second factor; cross-platform           | discouraged  | preferred         |
+| `platformAuthenticator` | Made by the device's built-in authenticator (it may sync) | required     | required          |
 
 ```typescript
-const username = 'john.doe@example.com';
+interface ServerChallenge {
+  challenge: string; // base64url, made by the server
+  userId: string; // base64url, random, made by the server
+}
 
-this.webAuthn
-  .register({
-    username: username,
+register(username: string, server: ServerChallenge): Observable<RegistrationResponseJSON> {
+  const options = this.webAuthn.buildRegistrationOptions({
     preset: 'passkey',
-    // Override preset defaults with native WebAuthn options
-    authenticatorSelection: {
-      userVerification: 'required',
-    },
-    timeout: 30000,
-  })
-  .subscribe((result) => {
-    console.log('Custom passkey registered:', result);
+    username,
+    userId: server.userId,
+    challenge: server.challenge,
   });
+  return this.webAuthn.register(options);
+}
+
+signIn(challenge: string): Observable<AuthenticationResponseJSON> {
+  const options = this.webAuthn.buildAuthenticationOptions({
+    preset: 'passkey',
+    challenge,
+  });
+  return this.webAuthn.authenticate(options);
+}
 ```
 
-#### Inspecting Presets
+Each field resolves as the call's own value, then the preset, then the service default from `provideWebAuthn`. A per-call override changes only that call's options. The presets are exported (`PASSKEY_PRESET`, `EXTERNAL_SECURITY_KEY_PRESET`, `PLATFORM_AUTHENTICATOR_PRESET`) so you can read what each sets.
 
-All presets are exported as constants for transparency:
+A builder throws `InvalidOptionsError` when `userId` or `challenge` is missing or empty, `username` is empty, or the preset name is unknown. `userId` and `challenge` are base64url strings or `BufferSource`. Built authentication options carry `rpId` from `relyingParty.id`.
+
+## User verification
+
+User verification (`userVerification: 'required'`) asks the authenticator to check the user with a PIN or biometric. It is a request. A browser or authenticator can ignore it, and a client can lie about what happened. The only enforcement is on the server: check the UV flag in the `authenticatorData` of every response, and reject a response where it is clear. With `@simplewebauthn/server`, pass `requireUserVerification: true` to the verify call.
+
+Set the request through `defaultAuthenticatorSelection.userVerification` in `provideWebAuthn`, or per call. The `platformAuthenticator` preset requests `required`, and the other two request `preferred`.
+
+## Check support
 
 ```typescript
-import { PASSKEY_PRESET, EXTERNAL_SECURITY_KEY_PRESET, PLATFORM_AUTHENTICATOR_PRESET } from 'ngx-webauthn';
-
-console.log('Passkey configuration:', PASSKEY_PRESET);
-// Output: { authenticatorSelection: { residentKey: 'required', ... }, ... }
+this.webAuthn.getSupport().subscribe((support) => {
+  console.log(support.isSupported);
+  console.log(support.isPlatformAuthenticatorAvailable);
+  console.log(support.isConditionalMediationAvailable);
+});
 ```
 
-### Native WebAuthn Options Support
+`isSupported()` is a synchronous check of the base API.
 
-The library provides full support for both native WebAuthn types and their JSON equivalents:
+## Handle errors
 
-#### Registration Options
-
-```typescript
-// Native ArrayBuffer-based options
-const rpConfig = { name: 'My App', id: 'myapp.com' };
-
-const user = {
-  id: new TextEncoder().encode('user-id'),
-  name: 'user@example.com',
-  displayName: 'User Name',
-};
-
-const challenge = crypto.getRandomValues(new Uint8Array(32));
-
-const excludeCredentials = [
-  {
-    type: 'public-key',
-    id: new TextEncoder().encode('existing-credential-id'),
-    transports: ['usb', 'nfc'],
-  },
-];
-
-const nativeOptions: PublicKeyCredentialCreationOptions = {
-  rp: rpConfig,
-  user: user,
-  challenge: challenge,
-  pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
-  excludeCredentials: excludeCredentials,
-  authenticatorSelection: {
-    authenticatorAttachment: 'platform',
-    userVerification: 'required',
-    residentKey: 'required',
-  },
-  timeout: 60000,
-  attestation: 'direct',
-};
-
-// JSON base64url-encoded options
-const rpConfigJson = { name: 'My App', id: 'myapp.com' };
-
-const userJson = {
-  id: 'dXNlci1pZA', // base64url encoded 'user-id'
-  name: 'user@example.com',
-  displayName: 'User Name',
-};
-
-const challengeJson = 'Y2hhbGxlbmdlLWRhdGE'; // base64url encoded challenge
-
-const excludeCredentialsJson = [
-  {
-    type: 'public-key',
-    id: 'ZXhpc3RpbmctY3JlZGVudGlhbC1pZA', // base64url encoded
-    transports: ['usb', 'nfc'],
-  },
-];
-
-const jsonOptions: PublicKeyCredentialCreationOptionsJSON = {
-  rp: rpConfigJson,
-  user: userJson,
-  challenge: challengeJson,
-  pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
-  excludeCredentials: excludeCredentialsJson,
-  authenticatorSelection: {
-    authenticatorAttachment: 'platform',
-    userVerification: 'required',
-    residentKey: 'required',
-  },
-  timeout: 60000,
-  attestation: 'direct',
-};
-```
-
-#### Authentication Options
+Every error the library gives is a `WebAuthnError` with a `type` (`WebAuthnErrorType`), a `message` and the original value as `cause`. Ceremony errors reach the Observable's error channel, including a synchronous throw from the browser. A bad argument to `register` or `authenticate` errors there too, not at the call.
 
 ```typescript
-// Native ArrayBuffer-based options
-const challenge = crypto.getRandomValues(new Uint8Array(32));
+import { AuthenticatorError, CeremonyNotAllowedError, WebAuthnError } from 'ngx-webauthn';
 
-const allowCredentials = [
-  {
-    type: 'public-key',
-    id: new TextEncoder().encode('credential-id'),
-    transports: ['internal', 'usb'],
-  },
-];
-
-const nativeRequest: PublicKeyCredentialRequestOptions = {
-  challenge: challenge,
-  allowCredentials: allowCredentials,
-  userVerification: 'preferred',
-  timeout: 60000,
-};
-
-// JSON base64url-encoded options
-const challengeJson = 'Y2hhbGxlbmdlLWRhdGE'; // base64url encoded
-
-const allowCredentialsJson = [
-  {
-    type: 'public-key',
-    id: 'Y3JlZGVudGlhbC1pZA', // base64url encoded
-    transports: ['internal', 'usb'],
-  },
-];
-
-const jsonRequest: PublicKeyCredentialRequestOptionsJSON = {
-  challenge: challengeJson,
-  allowCredentials: allowCredentialsJson,
-  userVerification: 'preferred',
-  timeout: 60000,
-};
-```
-
-### Error Handling
-
-The library provides specific error types for better error handling:
-
-```typescript
-import { UserCancelledError, AuthenticatorError, UnsupportedOperationError, InvalidOptionsError, SecurityError, TimeoutError } from 'ngx-webauthn';
-
-this.webAuthn.register(creationOptions).subscribe({
-  next: (result) => {
-    // Handle success
-  },
-  error: (error) => {
-    if (error instanceof UserCancelledError) {
-      console.log('User cancelled the operation');
+this.webAuthn.register(options).subscribe({
+  error: (error: unknown) => {
+    if (error instanceof CeremonyNotAllowedError) {
+      // Offer to try again.
     } else if (error instanceof AuthenticatorError) {
-      console.log('Authenticator error:', error.message);
-    } else if (error instanceof UnsupportedOperationError) {
-      console.log('Operation not supported:', error.message);
+      // For example, this authenticator already holds a credential here.
+    } else if (error instanceof WebAuthnError) {
+      console.error(error.type, error.message, error.cause);
     }
-    // ... handle other error types
   },
 });
 ```
 
-### Configuration Options
+| Error                         | What it means                                                                                                                 |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `CeremonyNotAllowedError`     | The browser rejected with `NotAllowedError`. See the note below                                                               |
+| `CeremonyAbortedError`        | The ceremony was aborted: by `AbortError`, the caller's `signal`, or a newer ceremony                                         |
+| `CeremonyAlreadyPendingError` | The browser rejected with `OperationError`, which Chrome gives when another WebAuthn request is already pending               |
+| `AuthenticatorError`          | The authenticator already holds a credential for the account, is in an invalid state, or returned no credential               |
+| `UnsupportedOperationError`   | WebAuthn is missing, or the browser does not support the operation                                                            |
+| `WebAuthnSecurityError`       | A security check failed: check the origin, the relying party id and HTTPS                                                     |
+| `WebAuthnTimeoutError`        | The browser reported a timeout, or the options request timed out                                                              |
+| `InvalidOptionsError`         | A bad option or builder config, a malformed base64url field, a missing remote endpoint, or an `HttpClient` provided as `null` |
+| `RemoteEndpointError`         | The options request failed; `error.context` holds the URL, the status and the operation                                       |
+| `InvalidRemoteOptionsError`   | The server's options are not an object with a string `challenge`, or cannot be parsed                                         |
+| `WebAuthnError`               | The base class, with type `UNKNOWN` for a failure that no other class covers                                                  |
 
-The library accepts configuration options when providing the service:
+**`CeremonyAlreadyPendingError`:** the library aborts only a pending autofill (conditional mediation) request. Let any other pending request end, or abort it, then try again.
 
-```typescript
-provideWebAuthn({
-  defaultTimeout: 60000, // Default timeout in milliseconds
-});
-```
+**`CeremonyNotAllowedError` is a catch-all.** The specification gives `NotAllowedError` for a dismissed prompt, a timeout, a policy block and other reasons alike, and deliberately does not say which, so that a page cannot learn what the user did. The library cannot tell "the user cancelled" from the rest. Do not show "you cancelled"; say that the operation did not go ahead and offer to try again.
 
-## Demo Application
+## Configuration
 
-Explore the library's capabilities through an interactive demo showcasing:
+`provideWebAuthn(config)` takes one object. Only `relyingParty` is required.
 
-- Browser support detection
-- Native WebAuthn option usage
-- Preset-based credential registration
-- Authentication with different configurations
-- Credential management interface
-- Real-time feedback and error handling
+| Field                                    | Default                             | Purpose                                                                                                           |
+| ---------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `relyingParty`                           | none, required                      | `{ name, id? }`, a `PublicKeyCredentialRpEntity`                                                                  |
+| `defaultTimeout`                         | `60000`                             | Ceremony timeout in milliseconds                                                                                  |
+| `defaultAlgorithms`                      | ES256, then RS256                   | `pubKeyCredParams` for registration                                                                               |
+| `defaultAttestation`                     | `'none'`                            | Attestation conveyance preference                                                                                 |
+| `defaultAuthenticatorSelection`          | `{ userVerification: 'preferred' }` | Its `userVerification` is also the default for built authentication options                                       |
+| `remoteEndpoints.registration`           | none                                | Absolute URL of the registration options endpoint                                                                 |
+| `remoteEndpoints.authentication`         | none                                | Absolute URL of the authentication options endpoint                                                               |
+| `remoteEndpoints.requestOptions.timeout` | `10000`                             | Network timeout in milliseconds for the options request, apart from the ceremony's; `0` fails the request at once |
 
-### Quick Local Demo
+## Demo
 
-```bash
-# Start the demo app
-npx nx serve demo
-```
-
-Visit `http://localhost:4200` to explore the demo.
-
-### Enhanced Demo with Backend
-
-The demo supports dual-mode operation:
-
-**Mock Mode (Default)**
-
-- Uses client-side generated challenges
-- No backend required
-- Suitable for basic testing and demonstrations
-
-**Remote Mode (Localhost Only)**
-
-- Uses server-generated cryptographically secure challenges
-- Requires the WebAuthn backend service
-- Provides realistic integration testing
-- Demonstrates production-ready WebAuthn flow
-
-To run with backend:
+The [live demo](https://jonnyheavey.github.io/ngx-webauthn/) runs a local simulation: the browser makes the challenge and nothing verifies the result, so it shows no "verified" state. On GitHub Pages that is the only mode. To see the full flow, run the demo and the demo backend on localhost; the backend issues challenges and verifies signatures, and the demo shows success only after it does.
 
 ```bash
-# Terminal 1: Start the backend
-npm run backend:start
-
-# Terminal 2: Start the demo on port 4201
-npx nx serve demo --port=4201
+npm run backend:start   # terminal 1: the demo backend on http://localhost:3001
+npx nx serve demo       # terminal 2: the demo on http://localhost:4200
 ```
 
-Then open `http://localhost:4201` and enable the "Use Remote Backend" toggle.
+See the [demo README](apps/demo/README.md) and the [backend README](apps/webauthn-backend/README.md). The backend keeps everything in memory, requests user verification as `preferred` without requiring it, and is not for production.
 
-For backend details, see [`apps/webauthn-backend/README.md`](apps/webauthn-backend/README.md)
+## Migrating from 1.0
 
-For comprehensive testing instructions, see [`WEBAUTHN-INTEGRATION-TEST-REPORT.md`](WEBAUTHN-INTEGRATION-TEST-REPORT.md)
+2.0 changes the public API. Each row is one change.
 
-## Library Development
+| 1.0.0                                                                      | 2.0                                                                                                                                                       |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `register(config)` with a preset config                                    | `register(service.buildRegistrationOptions(config))`                                                                                                      |
+| `authenticate(config)` with a preset config                                | `authenticate(service.buildAuthenticationOptions(config))`                                                                                                |
+| `RegistrationResponse`, `AuthenticationResponse`                           | `RegistrationResponseJSON`, `AuthenticationResponseJSON`; send the whole object to the server                                                             |
+| `credentialId` on the result                                               | `id` on the result                                                                                                                                        |
+| `rawResponse.*` on the result                                              | `response.*` on the result                                                                                                                                |
+| `RegisterConfig.userId` optional                                           | Required                                                                                                                                                  |
+| `AuthenticateConfig.username`                                              | Removed                                                                                                                                                   |
+| `enforceUserVerification`                                                  | Removed; set `defaultAuthenticatorSelection.userVerification`, and check the UV flag on the server                                                        |
+| `provideWebAuthn(relyingParty, config)` returns `Provider[]`               | `provideWebAuthn({ relyingParty, ...config })` returns `EnvironmentProviders`; it cannot go in a component's `providers` or be spread into a `Provider[]` |
+| `createWebAuthnConfig(relyingParty, overrides)`                            | `createWebAuthnConfig({ relyingParty, ...overrides })`, one config object                                                                                 |
+| `DEFAULT_WEBAUTHN_CONFIG` is a plain object with `enforceUserVerification` | Deeply frozen, without `enforceUserVerification`; code that changes it throws in strict mode                                                              |
+| `RelyingPartyConfig`                                                       | Removed; `relyingParty` is a `PublicKeyCredentialRpEntity`                                                                                                |
+| `UserCancelledError`                                                       | `CeremonyNotAllowedError`, which also covers a timeout and a policy block                                                                                 |
+| `TimeoutError`, `SecurityError`                                            | `WebAuthnTimeoutError`, `WebAuthnSecurityError`                                                                                                           |
+| `NetworkError`                                                             | Removed                                                                                                                                                   |
+| `WebAuthnErrorType.USER_CANCELLED`, `NETWORK_ERROR`                        | Removed; `NOT_ALLOWED`, `ABORTED` and `ALREADY_PENDING` added. The enum is now exported                                                                   |
+| A DOM `OperationError` gives a `WebAuthnError` of type `UNKNOWN`           | `CeremonyAlreadyPendingError`, type `ALREADY_PENDING`                                                                                                     |
+| A DOM `AbortError` gives a `WebAuthnError` of type `UNKNOWN`               | `CeremonyAbortedError`, type `ABORTED`                                                                                                                    |
+| `error.originalError`                                                      | Deprecated; read `error.cause`                                                                                                                            |
+| `WebAuthnSupport.supportedTransports`                                      | Removed; `isConditionalMediationAvailable` added                                                                                                          |
+| The ceremony starts when the method is called                              | The ceremony starts on subscribe; unsubscribing aborts it                                                                                                 |
+| Remote methods throw when the endpoint is missing                          | They error on the Observable                                                                                                                              |
+| Angular 21 or 22                                                           | Angular 22                                                                                                                                                |
 
-### Build the Library
+Five behaviours that changed without a type change:
+
+- The user handle is no longer the username. It is required, and the server makes it.
+- Built authentication options carry `rpId`, and a per-call `authenticatorSelection` no longer changes later calls.
+- `authenticateRemote` accepts options that name the `hybrid` transport, and any enum value the library has not seen.
+- With a preset, `defaultAuthenticatorSelection` from the service configuration now fills the fields the preset leaves unset.
+- `remoteEndpoints.requestOptions.timeout: 0` no longer means the 10-second default. The options request times out at once; leave the field out to get 10 seconds.
+
+## Development
 
 ```bash
-npx nx build ngx-webauthn
+npm ci
+npx nx run-many -t lint test build
 ```
 
-### Run Tests
+See [CONTRIBUTING.md](CONTRIBUTING.md) to propose a change. The project is released under the [MIT licence](LICENSE).
 
-```bash
-npx nx test ngx-webauthn
-```
+## Resources
 
-### Lint
-
-```bash
-npx nx lint ngx-webauthn
-```
-
-## Project Structure
-
-- `libs/ngx-webauthn/` - Main library source code
-  - `src/lib/presets/` - Preset configurations
-  - `src/lib/model/` - TypeScript interfaces
-  - `src/lib/services/` - Core WebAuthn service
-  - `src/lib/utils/` - Utility functions
-  - `src/lib/errors/` - Error classes
-- `apps/demo/` - Interactive demo application
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests for new functionality
-5. Run the test suite
-6. Submit a pull request
-
-## License
-
-MIT License - see LICENSE file for details.
-
-## Links & Resources
-
-### Documentation & Specifications
-
-- [WebAuthn Specification](https://w3c.github.io/webauthn/)
-- [MDN WebAuthn Guide](https://developer.mozilla.org/en-US/docs/Web/API/Web_Authentication_API)
-- [Passkey Guidelines](https://passkeys.dev/)
-
-### Framework & Tools
-
-- [Angular Documentation](https://angular.io/)
-- [Nx Documentation](https://nx.dev/)
-
-### Demo Deployment
-
-The demo application is automatically deployed to GitHub Pages on every push to the main branch.
-
-**Live Demo:** [https://jonnyheavey.github.io/ngx-webauthn/](https://jonnyheavey.github.io/ngx-webauthn/)
-
-**Deployment Workflow:**
-
-- Trigger: Automatic on main branch pushes + manual dispatch
-- Build Process: Library → Demo (with GitHub Pages base href)
-- Deployment: GitHub Actions → GitHub Pages
-- URL: `https://jonnyheavey.github.io/ngx-webauthn/`
-
-**Note:** The demo uses WebAuthn which requires HTTPS. GitHub Pages provides this automatically, making it suitable for real WebAuthn testing. Credentials created on `localhost` during development won't work on the GitHub Pages domain due to WebAuthn's origin-based security model.
+- [Web Authentication Level 3](https://w3c.github.io/webauthn/)
+- [MDN: Web Authentication API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Authentication_API)
+- [passkeys.dev](https://passkeys.dev/)

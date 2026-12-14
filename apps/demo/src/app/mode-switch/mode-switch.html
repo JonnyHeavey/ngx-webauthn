@@ -1,0 +1,289 @@
+<div class="mode-switch" [class.backend-mode-active]="store.isBackend()">
+  <mat-card class="mode-header-card">
+    <mat-card-content>
+      <div class="mode-header-content">
+        <div class="mode-title-section">
+          <h2 class="mode-title">
+            <mat-icon>fingerprint</mat-icon>
+            WebAuthn Demo
+          </h2>
+          @if (store.isBackend()) {
+          <div class="backend-badge">
+            <mat-icon>cloud</mat-icon>
+            Backend mode
+          </div>
+          } @else {
+          <div class="local-badge">
+            <mat-icon>offline_bolt</mat-icon>
+            Local simulation
+          </div>
+          }
+        </div>
+
+        @if (store.backendModeAvailable()) {
+        <div class="mode-toggle-section">
+          <div class="mode-toggle-label">
+            <strong>Select Operation Mode:</strong>
+            <p class="mode-toggle-subtitle">
+              Choose who makes the challenge and who checks the response
+            </p>
+          </div>
+
+          <div class="mode-toggle-buttons">
+            <button
+              mat-stroked-button
+              [color]="!store.isBackend() ? 'primary' : ''"
+              [class.active-mode]="!store.isBackend()"
+              [attr.aria-pressed]="!store.isBackend()"
+              (click)="store.isBackend() && store.toggleMode()"
+              class="mode-button"
+            >
+              <mat-icon>offline_bolt</mat-icon>
+              <div class="mode-button-content">
+                <strong>Local simulation</strong>
+                <span class="mode-button-desc">
+                  The browser makes the challenge; nothing is verified
+                </span>
+              </div>
+            </button>
+
+            <button
+              mat-stroked-button
+              [color]="store.isBackend() ? 'primary' : ''"
+              [class.active-mode]="store.isBackend()"
+              [attr.aria-pressed]="store.isBackend()"
+              (click)="!store.isBackend() && store.toggleMode()"
+              class="mode-button"
+            >
+              <mat-icon>cloud</mat-icon>
+              <div class="mode-button-content">
+                <strong>Backend mode</strong>
+                <span class="mode-button-desc">
+                  The backend makes the challenge and verifies the response
+                </span>
+              </div>
+            </button>
+          </div>
+
+          @if (store.isBackend()) {
+          <div class="backend-status-section">
+            <div class="backend-status-header">
+              <strong>Backend Connection Status:</strong>
+              <button
+                mat-mini-fab
+                color="primary"
+                (click)="store.checkBackendConnection()"
+                matTooltip="Test connection to backend"
+                class="test-connection-btn"
+              >
+                <mat-icon>refresh</mat-icon>
+              </button>
+            </div>
+
+            <div
+              class="backend-status-indicator"
+              [class.checking]="store.backendStatus() === 'checking'"
+              [class.connected]="store.backendStatus() === 'connected'"
+              [class.disconnected]="store.backendStatus() === 'disconnected'"
+            >
+              <div class="status-icon">
+                <mat-icon>
+                  @switch (store.backendStatus()) { @case ('connected') {
+                  check_circle } @case ('disconnected') { error } @default {
+                  sync } }
+                </mat-icon>
+              </div>
+              <div class="status-text">
+                @switch (store.backendStatus()) { @case ('connected') {
+                <strong>Backend Connected</strong>
+                <span class="status-detail"
+                  >Server is running and responding</span
+                >
+                } @case ('disconnected') {
+                <strong>Backend Disconnected</strong>
+                <span class="status-detail"
+                  >Cannot connect to backend server</span
+                >
+                } @default {
+                <strong>Checking backend</strong>
+                <span class="status-detail">Waiting for the first reply</span>
+                } }
+              </div>
+            </div>
+
+            @if (store.backendConnectionError()) {
+            <div class="backend-error-panel">
+              <mat-icon class="error-icon">warning</mat-icon>
+              <div class="error-content">
+                <strong>Connection Error</strong>
+                <p>{{ store.backendConnectionError() }}</p>
+                <div class="error-actions">
+                  <strong>To fix this:</strong>
+                  <ol>
+                    <li>Start the backend server</li>
+                    <li>Run: <code>npm run backend:start</code> in terminal</li>
+                    <li>Wait for server to start</li>
+                    <li>Click the refresh button to test connection</li>
+                  </ol>
+                </div>
+              </div>
+            </div>
+            }
+          </div>
+          }
+        </div>
+        } @else {
+        <div class="mode-unavailable">
+          <mat-icon>info</mat-icon>
+          <div>
+            <strong>Backend mode unavailable</strong>
+            <p>
+              Backend mode needs the demo backend, which runs on localhost. This
+              page runs the local simulation only.
+            </p>
+          </div>
+        </div>
+        }
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <!-- Mode Information Panel -->
+  <mat-card class="mode-info-card">
+    <mat-card-content>
+      <mat-expansion-panel [expanded]="!store.isBackend()">
+        <mat-expansion-panel-header>
+          <mat-panel-title>
+            <mat-icon>info</mat-icon>
+            Understanding WebAuthn Modes
+          </mat-panel-title>
+        </mat-expansion-panel-header>
+
+        <div class="mode-info-content">
+          <div class="mode-info-section">
+            <h3>
+              <mat-icon>offline_bolt</mat-icon>
+              Local simulation
+            </h3>
+            <p>
+              <strong>What it does:</strong> Makes the WebAuthn challenge in the
+              browser and calls the authenticator. Nothing checks the response,
+              so this demo shows no "verified" state in this mode.
+            </p>
+            <p>
+              <strong>When to use:</strong> Trying the library and the browser
+              prompts when no backend is running.
+            </p>
+            <p>
+              <strong>Security note:</strong> A real app must not do this. The
+              relying party's server must make each challenge, accept it once
+              and check the response; a challenge made in the browser proves
+              nothing.
+            </p>
+          </div>
+
+          <mat-divider></mat-divider>
+
+          <div class="mode-info-section">
+            <h3>
+              <mat-icon>cloud</mat-icon>
+              Backend mode
+            </h3>
+            <p>
+              <strong>What it does:</strong> Asks the demo backend for the
+              options, runs the ceremony, and sends the response back. The demo
+              shows success only after the backend verifies the response: the
+              challenge, origin and relying party id, and on sign-in the
+              signature.
+            </p>
+            <p>
+              <strong>When to use:</strong> To see the flow a real app follows.
+              The backend keeps its credentials in memory, so a restart clears
+              them.
+            </p>
+          </div>
+
+          @if (store.isBackend()) {
+          <div class="getting-started-panel">
+            <h3>
+              <mat-icon>rocket_launch</mat-icon>
+              Getting started with backend mode
+            </h3>
+            <ol class="getting-started-steps">
+              <li>
+                <strong>Ensure backend is running:</strong>
+                <code>npm run backend:start</code>
+              </li>
+              <li>
+                <strong>Check connection status:</strong> Look for the green
+                "Backend Connected" indicator above
+              </li>
+              <li>
+                <strong>Register a credential:</strong> Go to the "Preset
+                Registration" tab and fill in your details
+              </li>
+              <li>
+                <strong>Observe the challenge:</strong> The challenge the
+                backend issued appears below after each ceremony
+              </li>
+              <li>
+                <strong>Authenticate:</strong> Use the "Preset Authentication"
+                tab to test login
+              </li>
+            </ol>
+            <div class="expected-behavior">
+              <strong>Expected behavior:</strong>
+              <ul>
+                <li>
+                  Registration and authentication will make HTTP requests to the
+                  backend
+                </li>
+                <li>
+                  You'll see server-generated challenges displayed in the UI
+                </li>
+                <li>
+                  The success message and the "verified" title appear only after
+                  the backend verifies the response; a rejection shows the
+                  backend's reason
+                </li>
+              </ul>
+            </div>
+          </div>
+          }
+        </div>
+      </mat-expansion-panel>
+    </mat-card-content>
+  </mat-card>
+
+  <!-- Server Challenge Display -->
+  @if (store.isBackend() && store.serverChallenge()) {
+  <mat-card class="challenge-card">
+    <mat-card-header>
+      <mat-card-title>
+        <mat-icon>vpn_key</mat-icon>
+        Server-Generated Challenge
+      </mat-card-title>
+      <mat-card-subtitle>
+        The challenge the backend issued for the last ceremony
+      </mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      <div class="challenge-display">
+        <div class="challenge-label">
+          <strong>Challenge Value:</strong>
+        </div>
+        <div class="challenge-value">
+          <code>{{ store.serverChallenge() }}</code>
+        </div>
+        <div class="challenge-explanation">
+          <mat-icon>info</mat-icon>
+          <p>
+            The backend made this challenge and accepts it once. It is read from
+            the client data that the authenticator signed.
+          </p>
+        </div>
+      </div>
+    </mat-card-content>
+  </mat-card>
+  }
+</div>

@@ -1,19 +1,21 @@
 /**
- * Enhanced WebAuthn Error Classes
- * Provides specific, actionable error types for better developer experience
+ * WebAuthn error classes and the one mapping from a thrown value to them.
+ * Each class names a failure an app can act on; `cause` holds what the
+ * browser or the HTTP client threw.
  */
 
 /**
- * Enumeration of WebAuthn error types for categorizing different failure scenarios.
- * Provides semantic error classification for better error handling and user experience.
+ * The kind of a `WebAuthnError`, for code that switches on `error.type`
+ * instead of testing the class.
  */
 export enum WebAuthnErrorType {
   NOT_SUPPORTED = 'NOT_SUPPORTED',
-  USER_CANCELLED = 'USER_CANCELLED',
+  NOT_ALLOWED = 'NOT_ALLOWED',
+  ABORTED = 'ABORTED',
+  ALREADY_PENDING = 'ALREADY_PENDING',
   AUTHENTICATOR_ERROR = 'AUTHENTICATOR_ERROR',
   INVALID_OPTIONS = 'INVALID_OPTIONS',
   UNSUPPORTED_OPERATION = 'UNSUPPORTED_OPERATION',
-  NETWORK_ERROR = 'NETWORK_ERROR',
   SECURITY_ERROR = 'SECURITY_ERROR',
   TIMEOUT_ERROR = 'TIMEOUT_ERROR',
   REMOTE_ENDPOINT_ERROR = 'REMOTE_ENDPOINT_ERROR',
@@ -22,156 +24,174 @@ export enum WebAuthnErrorType {
 }
 
 /**
- * Base WebAuthn error class that provides enhanced error information.
- * All WebAuthn-specific errors extend from this class for consistent error handling.
+ * Base class of every error the library gives. `cause` holds the value that
+ * was thrown underneath, when there is one.
  *
  * @example
  * ```typescript
- * try {
- *   await webAuthnService.register(config);
- * } catch (error) {
- *   if (error instanceof WebAuthnError) {
- *     console.log('Error type:', error.type);
- *     console.log('Original error:', error.originalError);
- *   }
- * }
+ * this.webAuthnService.register(options).subscribe({
+ *   error: (error) => {
+ *     if (error instanceof WebAuthnError) {
+ *       console.log('Error type:', error.type);
+ *       console.log('Cause:', error.cause);
+ *     }
+ *   },
+ * });
  * ```
  */
 export class WebAuthnError extends Error {
   /**
-   * Creates a new WebAuthnError instance.
-   *
    * @param type The semantic error type
    * @param message Human-readable error message
-   * @param originalError The original error that caused this WebAuthn error (optional)
+   * @param cause What was thrown underneath, as the browser or HTTP client
+   * gave it (optional); read it as `error.cause`
    */
   constructor(
     public readonly type: WebAuthnErrorType,
     message: string,
-    public readonly originalError?: Error
+    cause?: unknown
   ) {
-    super(message);
+    super(message, cause === undefined ? undefined : { cause });
     this.name = 'WebAuthnError';
   }
 
   /**
-   * Factory method to create WebAuthnError from DOMException.
-   * Maps browser DOMException types to semantic WebAuthn error types.
+   * The `cause`, when it is an `Error`.
    *
-   * @param error The DOMException thrown by WebAuthn API
-   * @returns Appropriate WebAuthnError subclass based on the DOMException type
+   * @deprecated Read `cause`.
    */
-  static fromDOMException(error: DOMException): WebAuthnError {
-    const type = WebAuthnError.mapDOMExceptionToType(error.name);
-    return new WebAuthnError(type, error.message, error);
-  }
-
-  /**
-   * Maps DOMException names to WebAuthn error types.
-   * Provides semantic classification of browser-level errors.
-   *
-   * @param name The DOMException name
-   * @returns Corresponding WebAuthnErrorType
-   * @private
-   */
-  private static mapDOMExceptionToType(name: string): WebAuthnErrorType {
-    switch (name) {
-      case 'NotSupportedError':
-        return WebAuthnErrorType.NOT_SUPPORTED;
-      case 'NotAllowedError':
-        return WebAuthnErrorType.USER_CANCELLED;
-      case 'InvalidStateError':
-        return WebAuthnErrorType.AUTHENTICATOR_ERROR;
-      case 'SecurityError':
-        return WebAuthnErrorType.SECURITY_ERROR;
-      case 'TimeoutError':
-        return WebAuthnErrorType.TIMEOUT_ERROR;
-      case 'NetworkError':
-        return WebAuthnErrorType.NETWORK_ERROR;
-      case 'EncodingError':
-        return WebAuthnErrorType.INVALID_OPTIONS;
-      default:
-        return WebAuthnErrorType.UNKNOWN;
-    }
+  get originalError(): Error | undefined {
+    return this.cause instanceof Error ? this.cause : undefined;
   }
 }
 
 /**
- * Error thrown when the user cancels a WebAuthn operation.
- * This is the most common error and typically requires no action from the developer.
+ * The browser rejected the ceremony with `NotAllowedError`. The spec uses that
+ * name for a dismissed prompt, a timeout and a policy block alike, so the
+ * library cannot tell that the user cancelled.
  *
  * @example
  * ```typescript
- * try {
- *   await webAuthnService.register(config);
- * } catch (error) {
- *   if (error instanceof UserCancelledError) {
- *     // User chose not to proceed - this is normal behavior
- *     console.log('User cancelled the operation');
- *   }
- * }
+ * this.webAuthnService.register(options).subscribe({
+ *   error: (error) => {
+ *     if (error instanceof CeremonyNotAllowedError) {
+ *       // Offer to try again; do not call it a failure of the user.
+ *     }
+ *   },
+ * });
  * ```
  */
-export class UserCancelledError extends WebAuthnError {
-  /**
-   * Creates a new UserCancelledError.
-   *
-   * @param originalError The original DOMException that triggered this error (optional)
-   */
-  constructor(originalError?: Error) {
+export class CeremonyNotAllowedError extends WebAuthnError {
+  /** @param cause The `NotAllowedError` the browser threw (optional) */
+  constructor(cause?: unknown) {
     super(
-      WebAuthnErrorType.USER_CANCELLED,
-      'User cancelled the WebAuthn operation',
-      originalError
+      WebAuthnErrorType.NOT_ALLOWED,
+      'The browser did not allow the operation: the user dismissed the prompt, ' +
+        'the operation timed out, or a policy blocked it',
+      cause
     );
-    this.name = 'UserCancelledError';
+    this.name = 'CeremonyNotAllowedError';
   }
 }
 
 /**
- * Error thrown when there's an issue with the authenticator device.
- * This could indicate hardware problems, invalid state, or other device-specific issues.
+ * The ceremony was aborted: the browser rejected it with `AbortError`, or the
+ * caller's signal or a newer ceremony aborted it.
  *
  * @example
  * ```typescript
- * try {
- *   await webAuthnService.authenticate(config);
- * } catch (error) {
- *   if (error instanceof AuthenticatorError) {
- *     // Show user-friendly message about trying again or using different authenticator
- *     console.log('Authenticator issue:', error.message);
- *   }
- * }
+ * this.webAuthnService.authenticate(options, { mediation: 'conditional' }).subscribe({
+ *   error: (error) => {
+ *     if (error instanceof CeremonyAbortedError) {
+ *       // A newer ceremony aborted the autofill request; ignore it.
+ *     }
+ *   },
+ * });
+ * ```
+ */
+export class CeremonyAbortedError extends WebAuthnError {
+  /** @param cause The `AbortError` or abort reason (optional) */
+  constructor(cause?: unknown) {
+    super(
+      WebAuthnErrorType.ABORTED,
+      'The WebAuthn operation was aborted',
+      cause
+    );
+    this.name = 'CeremonyAbortedError';
+  }
+}
+
+/**
+ * The browser rejected the ceremony with `OperationError`. Chrome does that
+ * when another WebAuthn request is already pending, for example a modal
+ * ceremony that the app started and has not ended; the library aborts only a
+ * pending `'conditional'` request for you. Let that request end, or abort it,
+ * and try again.
+ *
+ * @example
+ * ```typescript
+ * this.webAuthnService.register(options).subscribe({
+ *   error: (error) => {
+ *     if (error instanceof CeremonyAlreadyPendingError) {
+ *       // Another request is still open; offer to try again once it ends.
+ *     }
+ *   },
+ * });
+ * ```
+ */
+export class CeremonyAlreadyPendingError extends WebAuthnError {
+  /** @param cause The `OperationError` the browser threw (optional) */
+  constructor(cause?: unknown) {
+    super(
+      WebAuthnErrorType.ALREADY_PENDING,
+      'The browser refused the operation because another WebAuthn request ' +
+        'is already pending',
+      cause
+    );
+    this.name = 'CeremonyAlreadyPendingError';
+  }
+}
+
+/**
+ * The authenticator reported a problem: it already holds a credential for the
+ * account, it is in an invalid state, or it returned no credential.
+ *
+ * @example
+ * ```typescript
+ * this.webAuthnService.register(options).subscribe({
+ *   error: (error) => {
+ *     if (error instanceof AuthenticatorError) {
+ *       console.log('Authenticator issue:', error.message);
+ *     }
+ *   },
+ * });
  * ```
  */
 export class AuthenticatorError extends WebAuthnError {
   /**
-   * Creates a new AuthenticatorError.
-   *
-   * @param message Descriptive error message
-   * @param originalError The original error that caused this authenticator error (optional)
+   * @param message What the authenticator reported
+   * @param cause The error that revealed it (optional)
    */
-  constructor(message: string, originalError?: Error) {
+  constructor(message: string, cause?: unknown) {
     super(
       WebAuthnErrorType.AUTHENTICATOR_ERROR,
       `Authenticator error: ${message}`,
-      originalError
+      cause
     );
     this.name = 'AuthenticatorError';
   }
 }
 
 /**
- * Error thrown when the provided WebAuthn options are invalid or malformed.
- * This typically indicates a programming error in option construction.
+ * The options or config are invalid or malformed. This is usually a
+ * programming error.
  *
  * @example
  * ```typescript
  * try {
- *   await webAuthnService.register(invalidConfig);
+ *   this.webAuthnService.buildRegistrationOptions(config);
  * } catch (error) {
  *   if (error instanceof InvalidOptionsError) {
- *     // Check your configuration and options
  *     console.error('Invalid options provided:', error.message);
  *   }
  * }
@@ -179,154 +199,101 @@ export class AuthenticatorError extends WebAuthnError {
  */
 export class InvalidOptionsError extends WebAuthnError {
   /**
-   * Creates a new InvalidOptionsError.
-   *
-   * @param message Descriptive error message explaining what's invalid
-   * @param originalError The original error that revealed the invalid options (optional)
+   * @param message What is invalid
+   * @param cause The error that revealed it (optional)
    */
-  constructor(message: string, originalError?: Error) {
+  constructor(message: string, cause?: unknown) {
     super(
       WebAuthnErrorType.INVALID_OPTIONS,
       `Invalid options: ${message}`,
-      originalError
+      cause
     );
     this.name = 'InvalidOptionsError';
   }
 }
 
 /**
- * Error thrown when a WebAuthn operation is not supported in the current environment.
- * This could be due to browser limitations or missing hardware capabilities.
+ * WebAuthn, or the requested operation, is not supported in this environment.
  *
  * @example
  * ```typescript
- * if (!webAuthnService.isSupported()) {
- *   // Handle unsupported environment
- * }
- *
- * try {
- *   await webAuthnService.register(config);
- * } catch (error) {
- *   if (error instanceof UnsupportedOperationError) {
- *     // Show fallback authentication method
- *     console.log('WebAuthn not supported, using fallback');
- *   }
- * }
+ * this.webAuthnService.register(options).subscribe({
+ *   error: (error) => {
+ *     if (error instanceof UnsupportedOperationError) {
+ *       // Show a fallback sign-in method.
+ *     }
+ *   },
+ * });
  * ```
  */
 export class UnsupportedOperationError extends WebAuthnError {
   /**
-   * Creates a new UnsupportedOperationError.
-   *
-   * @param message Descriptive error message explaining what's not supported
-   * @param originalError The original error that indicated lack of support (optional)
+   * @param message What is not supported
+   * @param cause The error that showed it (optional)
    */
-  constructor(message: string, originalError?: Error) {
+  constructor(message: string, cause?: unknown) {
     super(
       WebAuthnErrorType.UNSUPPORTED_OPERATION,
       `Unsupported operation: ${message}`,
-      originalError
+      cause
     );
     this.name = 'UnsupportedOperationError';
   }
 }
 
 /**
- * Error thrown when there's a network-related issue during WebAuthn operations.
- * This is rare but can occur in certain network conditions.
+ * A security check failed: the page's origin is not valid for the relying
+ * party id, or the page is not a secure context.
  *
  * @example
  * ```typescript
- * try {
- *   await webAuthnService.authenticate(config);
- * } catch (error) {
- *   if (error instanceof NetworkError) {
- *     // Suggest user check connection and retry
- *     console.log('Network issue during authentication:', error.message);
- *   }
- * }
+ * this.webAuthnService.register(options).subscribe({
+ *   error: (error) => {
+ *     if (error instanceof WebAuthnSecurityError) {
+ *       console.error('Check the origin, the rp id and HTTPS:', error.message);
+ *     }
+ *   },
+ * });
  * ```
  */
-export class NetworkError extends WebAuthnError {
+export class WebAuthnSecurityError extends WebAuthnError {
   /**
-   * Creates a new NetworkError.
-   *
-   * @param message Descriptive error message about the network issue
-   * @param originalError The original network-related error (optional)
+   * @param message What the security check found
+   * @param cause The error that revealed it (optional)
    */
-  constructor(message: string, originalError?: Error) {
-    super(
-      WebAuthnErrorType.NETWORK_ERROR,
-      `Network error: ${message}`,
-      originalError
-    );
-    this.name = 'NetworkError';
-  }
-}
-
-/**
- * Error thrown when a security violation occurs during WebAuthn operations.
- * This typically indicates issues with origin validation or other security checks.
- *
- * @example
- * ```typescript
- * try {
- *   await webAuthnService.register(config);
- * } catch (error) {
- *   if (error instanceof SecurityError) {
- *     // Security issue - check origin, HTTPS, etc.
- *     console.error('Security violation:', error.message);
- *   }
- * }
- * ```
- */
-export class SecurityError extends WebAuthnError {
-  /**
-   * Creates a new SecurityError.
-   *
-   * @param message Descriptive error message about the security issue
-   * @param originalError The original security-related error (optional)
-   */
-  constructor(message: string, originalError?: Error) {
+  constructor(message: string, cause?: unknown) {
     super(
       WebAuthnErrorType.SECURITY_ERROR,
       `Security error: ${message}`,
-      originalError
+      cause
     );
-    this.name = 'SecurityError';
+    this.name = 'WebAuthnSecurityError';
   }
 }
 
 /**
- * Error thrown when a WebAuthn operation times out.
- * This can happen when the user takes too long to interact with their authenticator.
+ * An operation timed out: the options request of a remote method, or a
+ * ceremony the browser rejected with `TimeoutError`.
  *
  * @example
  * ```typescript
- * try {
- *   await webAuthnService.register(config);
- * } catch (error) {
- *   if (error instanceof TimeoutError) {
- *     // Suggest user try again and respond more quickly
- *     console.log('Operation timed out - please try again');
- *   }
- * }
+ * this.webAuthnService.registerRemote(request).subscribe({
+ *   error: (error) => {
+ *     if (error instanceof WebAuthnTimeoutError) {
+ *       console.log('Timed out; try again');
+ *     }
+ *   },
+ * });
  * ```
  */
-export class TimeoutError extends WebAuthnError {
+export class WebAuthnTimeoutError extends WebAuthnError {
   /**
-   * Creates a new TimeoutError.
-   *
-   * @param message Descriptive error message about the timeout
-   * @param originalError The original timeout-related error (optional)
+   * @param message What timed out
+   * @param cause The timeout error (optional)
    */
-  constructor(message: string, originalError?: Error) {
-    super(
-      WebAuthnErrorType.TIMEOUT_ERROR,
-      `Timeout error: ${message}`,
-      originalError
-    );
-    this.name = 'TimeoutError';
+  constructor(message: string, cause?: unknown) {
+    super(WebAuthnErrorType.TIMEOUT_ERROR, `Timeout error: ${message}`, cause);
+    this.name = 'WebAuthnTimeoutError';
   }
 }
 
@@ -343,19 +310,19 @@ export interface RemoteErrorContext {
 }
 
 /**
- * Error thrown when remote endpoint request fails.
- * Includes network errors, HTTP errors, and timeout errors.
+ * The options request of a remote method failed: a network error or an HTTP
+ * error status. A timeout is a `WebAuthnTimeoutError`.
  *
  * @example
  * ```typescript
- * try {
- *   await webAuthnService.registerRemote(request);
- * } catch (error) {
- *   if (error instanceof RemoteEndpointError) {
- *     console.log('Endpoint:', error.context.url);
- *     console.log('Status:', error.context.status);
- *   }
- * }
+ * this.webAuthnService.registerRemote(request).subscribe({
+ *   error: (error) => {
+ *     if (error instanceof RemoteEndpointError) {
+ *       console.log('Endpoint:', error.context.url);
+ *       console.log('Status:', error.context.status);
+ *     }
+ *   },
+ * });
  * ```
  */
 export class RemoteEndpointError extends WebAuthnError {
@@ -364,17 +331,17 @@ export class RemoteEndpointError extends WebAuthnError {
    *
    * @param message Descriptive error message about the remote endpoint failure
    * @param context Contextual information about the failed request
-   * @param originalError The original error that caused this remote endpoint error (optional)
+   * @param cause The error that caused this remote endpoint error (optional)
    */
   constructor(
     message: string,
     public readonly context: RemoteErrorContext,
-    originalError?: Error
+    cause?: unknown
   ) {
     super(
       WebAuthnErrorType.REMOTE_ENDPOINT_ERROR,
       `Remote endpoint error: ${message}`,
-      originalError
+      cause
     );
     this.name = 'RemoteEndpointError';
   }
@@ -386,13 +353,13 @@ export class RemoteEndpointError extends WebAuthnError {
  *
  * @example
  * ```typescript
- * try {
- *   await webAuthnService.registerRemote(request);
- * } catch (error) {
- *   if (error instanceof InvalidRemoteOptionsError) {
- *     console.log('Invalid server response:', error.message);
- *   }
- * }
+ * this.webAuthnService.registerRemote(request).subscribe({
+ *   error: (error) => {
+ *     if (error instanceof InvalidRemoteOptionsError) {
+ *       console.log('Invalid server response:', error.message);
+ *     }
+ *   },
+ * });
  * ```
  */
 export class InvalidRemoteOptionsError extends WebAuthnError {
@@ -400,14 +367,79 @@ export class InvalidRemoteOptionsError extends WebAuthnError {
    * Creates a new InvalidRemoteOptionsError.
    *
    * @param message Descriptive error message about the invalid remote options
-   * @param originalError The original error that revealed the invalid options (optional)
+   * @param cause The error that revealed the invalid options (optional)
    */
-  constructor(message: string, originalError?: Error) {
+  constructor(message: string, cause?: unknown) {
     super(
       WebAuthnErrorType.INVALID_REMOTE_OPTIONS,
       `Invalid remote options: ${message}`,
-      originalError
+      cause
     );
     this.name = 'InvalidRemoteOptionsError';
   }
+}
+
+/** The ceremony that threw: `create` for registration, `get` for authentication. */
+export type CeremonyKind = 'create' | 'get';
+
+/**
+ * Maps a value thrown by `navigator.credentials.create()` or `get()` to a
+ * `WebAuthnError`, following the error names of WebAuthn Level 3 sections
+ * 5.1.3 and 5.1.4, plus `OperationError`, which Chrome gives when another
+ * request is already pending. A `WebAuthnError` passes through unchanged. A name the
+ * library does not know, and any value that is not a `DOMException`, gives
+ * a `WebAuthnError` of type `UNKNOWN`. Every result carries the thrown value
+ * as `cause`.
+ *
+ * @param error The thrown value
+ * @param kind The ceremony that threw it; on `create`, `InvalidStateError`
+ * means the authenticator already holds a credential for the account
+ */
+export function toWebAuthnError(
+  error: unknown,
+  kind: CeremonyKind
+): WebAuthnError {
+  if (error instanceof WebAuthnError) {
+    return error;
+  }
+
+  if (error instanceof DOMException) {
+    switch (error.name) {
+      case 'NotAllowedError':
+        return new CeremonyNotAllowedError(error);
+      case 'AbortError':
+        return new CeremonyAbortedError(error);
+      case 'OperationError':
+        return new CeremonyAlreadyPendingError(error);
+      case 'InvalidStateError':
+        return new AuthenticatorError(
+          kind === 'create'
+            ? 'the authenticator already holds a credential for this account'
+            : 'invalid authenticator state',
+          error
+        );
+      case 'NotSupportedError':
+        return new UnsupportedOperationError('operation not supported', error);
+      case 'SecurityError':
+        return new WebAuthnSecurityError('security error occurred', error);
+      case 'TimeoutError':
+        return new WebAuthnTimeoutError('operation timed out', error);
+      case 'EncodingError':
+        return new InvalidOptionsError('encoding error in options', error);
+      default:
+        return new WebAuthnError(
+          WebAuthnErrorType.UNKNOWN,
+          `Unknown WebAuthn error: ${error.message}`,
+          error
+        );
+    }
+  }
+
+  const message =
+    error instanceof Error ? error.message : 'unknown error occurred';
+  return new WebAuthnError(
+    WebAuthnErrorType.UNKNOWN,
+    `Unexpected error: ${message}`,
+    error
+  );
 }

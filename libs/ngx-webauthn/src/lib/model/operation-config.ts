@@ -1,9 +1,9 @@
 /**
  * Operation-level configuration interfaces for WebAuthn operations
  *
- * These interfaces provide a convenient, preset-driven API while still allowing
- * full customization through override properties. They derive from standard WebAuthn
- * types where possible to reduce duplication and ensure compatibility.
+ * The input of `buildRegistrationOptions` and `buildAuthenticationOptions`. A
+ * config can name a preset and override any of its fields. The inherited fields
+ * keep the types of the standard WebAuthn options.
  */
 
 import type { PresetName } from '../presets/webauthn.presets';
@@ -12,36 +12,10 @@ import type { PresetName } from '../presets/webauthn.presets';
 export type { PresetName } from '../presets/webauthn.presets';
 
 /**
- * Relying party configuration using standard WebAuthn type
- * No duplication needed - uses PublicKeyCredentialRpEntity directly
- */
-export type EnhancedRelyingParty = PublicKeyCredentialRpEntity;
-
-/**
- * Flexible user identifier that can be a string or Uint8Array
- * Provides better DX while maintaining compatibility with WebAuthn standards
- */
-export type FlexibleUserId = string | Uint8Array;
-
-/**
- * Flexible challenge that can be a base64url string or Uint8Array
- * Provides better DX while maintaining compatibility with WebAuthn standards
- */
-export type FlexibleChallenge = string | Uint8Array;
-
-/**
- * Flexible credential descriptors that can be either full descriptors or just ID strings
- * Provides better DX for common use cases while maintaining full flexibility
- */
-export type FlexibleCredentialDescriptors =
-  | PublicKeyCredentialDescriptor[]
-  | string[];
-
-/**
  * Configuration for WebAuthn credential registration
  *
- * This interface extends standard WebAuthn types with preset support and enhanced UX.
- * It derives from PublicKeyCredentialCreationOptions where possible to avoid duplication.
+ * Preset config for `buildRegistrationOptions`. Fields left out take the
+ * preset's value, then the service default.
  */
 export interface RegisterConfig
   extends Partial<
@@ -56,15 +30,13 @@ export interface RegisterConfig
   > {
   /**
    * Username for the credential
-   * This is used to generate the user.name and user.id if not explicitly provided
+   * This is used as user.name, and as user.displayName when none is given
    */
   username: string;
 
   /**
-   * Optional preset to use as base configuration
-   * - 'passkey': Modern passwordless, cross-device credentials
-   * - 'externalSecurityKey': External security key as second factor after password
-   * - 'platformAuthenticator': High-security, platform authenticator credentials
+   * Optional preset to use as base configuration. See the preset constants
+   * (`PASSKEY_PRESET` and the others) for what each sets.
    */
   preset?: PresetName;
 
@@ -75,43 +47,42 @@ export interface RegisterConfig
   displayName?: string;
 
   /**
-   * Relying Party configuration (optional override)
-   * If not provided, will need to be set by the application or service
-   * Uses standard PublicKeyCredentialRpEntity structure
+   * Relying party for this call (optional). When absent, the builder uses
+   * `relyingParty` from `provideWebAuthn`.
    */
-  rp?: EnhancedRelyingParty;
+  rp?: PublicKeyCredentialRpEntity;
 
   /**
    * Challenge for the registration (required)
    * Must be provided by the server for security
-   * Can be either base64url string or Uint8Array for better DX
+   * A string is base64url; any other value is the raw bytes
    */
-  challenge: FlexibleChallenge;
+  challenge: Base64URLString | BufferSource;
 
   /**
    * Credentials to exclude from registration (optional override)
-   * Can be an array of credential IDs (base64url strings) or full descriptors
-   * Enhanced to accept simple string arrays for better DX
+   * Credential ids as base64url strings, or full descriptors
    */
-  excludeCredentials?: FlexibleCredentialDescriptors;
+  excludeCredentials?: PublicKeyCredentialDescriptor[] | Base64URLString[];
 
   /**
-   * User ID override (optional)
-   * If not provided, a user ID will be generated from the username
-   * Can be either base64url string or Uint8Array for better DX
+   * User handle for the credential (required)
+   * Generate it on the server, at random (64 bytes is recommended), and
+   * store it with the account. It must not contain the username or any
+   * other personal data (WebAuthn Level 3 §14.6.1).
+   * A string is base64url; any other value is the raw bytes
    */
-  userId?: FlexibleUserId;
+  userId: Base64URLString | BufferSource;
 
-  // All other properties (timeout, attestation, authenticatorSelection,
-  // pubKeyCredParams, extensions) are inherited from the Partial<Pick<...>>
-  // This eliminates duplication while maintaining full type safety
+  // The other properties (timeout, attestation, authenticatorSelection,
+  // pubKeyCredParams, extensions) come from the Partial<Pick<...>> above
 }
 
 /**
  * Configuration for WebAuthn authentication
  *
- * This interface extends standard WebAuthn types with preset support and enhanced UX.
- * It derives from PublicKeyCredentialRequestOptions where possible to avoid duplication.
+ * Preset config for `buildAuthenticationOptions`. Fields left out take the
+ * preset's value, then the service default.
  */
 export interface AuthenticateConfig
   extends Partial<
@@ -121,12 +92,6 @@ export interface AuthenticateConfig
     >
   > {
   /**
-   * Optional username hint for discoverable credentials
-   * Not required for authentication, but can be used for user experience
-   */
-  username?: string;
-
-  /**
    * Optional preset to use as base configuration
    * Affects user verification and other authentication parameters
    */
@@ -135,37 +100,33 @@ export interface AuthenticateConfig
   /**
    * Challenge for the authentication (required)
    * Must be provided by the server for security
-   * Can be either base64url string or Uint8Array for better DX
+   * A string is base64url; any other value is the raw bytes
    */
-  challenge: FlexibleChallenge;
+  challenge: Base64URLString | BufferSource;
 
   /**
    * Specific credentials to allow for authentication (optional override)
-   * Can be an array of credential IDs (base64url strings) or full descriptors
+   * Credential ids as base64url strings, or full descriptors
    * If not provided, allows any credential (discoverable credential flow)
-   * Enhanced to accept simple string arrays for better DX
    */
-  allowCredentials?: FlexibleCredentialDescriptors;
+  allowCredentials?: PublicKeyCredentialDescriptor[] | Base64URLString[];
 
-  // All other properties (timeout, userVerification, extensions) are inherited
-  // from the Partial<Pick<...>> This eliminates duplication while maintaining
-  // full type safety and compatibility with standard WebAuthn types
+  // The other properties (timeout, userVerification, extensions) come from the
+  // Partial<Pick<...>> above
 }
 
 /**
- * Union type for all possible register inputs
- * Supports both high-level config and direct WebAuthn options
+ * The second argument of `register` and `registerRemote`: the browser's own
+ * `CredentialCreationOptions` field for cancelling the ceremony.
  */
-export type RegisterInput =
-  | RegisterConfig
-  | PublicKeyCredentialCreationOptions
-  | PublicKeyCredentialCreationOptionsJSON;
+export type RegisterCeremonyOptions = Pick<CredentialCreationOptions, 'signal'>;
 
 /**
- * Union type for all possible authenticate inputs
- * Supports both high-level config and direct WebAuthn options
+ * The second argument of `authenticate` and `authenticateRemote`: the browser's
+ * own `CredentialRequestOptions` fields for cancelling the ceremony (`signal`)
+ * and for passkey autofill (`mediation: 'conditional'`).
  */
-export type AuthenticateInput =
-  | AuthenticateConfig
-  | PublicKeyCredentialRequestOptions
-  | PublicKeyCredentialRequestOptionsJSON;
+export type AuthenticateCeremonyOptions = Pick<
+  CredentialRequestOptions,
+  'mediation' | 'signal'
+>;

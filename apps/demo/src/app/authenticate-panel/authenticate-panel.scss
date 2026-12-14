@@ -1,0 +1,50 @@
+:host {
+  display: block;
+}
+
+.no-credentials {
+  text-align: center;
+  padding: 40px;
+  color: #666;
+}
+
+.no-credentials mat-icon {
+  font-size: 48px;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 16px;
+}
+
+.auth-all {
+  margin-top: 20px;
+  padding: 20px;
+  background: #f9f9f9;
+  border-radius: 8px;
+}
+
+.auth-all h3 {
+  margin-top: 0;
+}
+
+/* Spinner */
+mat-spinner {
+  margin-right: 8px !important;
+  vertical-align: middle !important;
+  display: inline-flex !important;
+  align-items: center !important;
+}
+
+.autofill {
+  margin-bottom: 20px;
+  padding: 20px;
+  background: #f9f9f9;
+  border-radius: 8px;
+}
+
+.autofill h3 {
+  margin-top: 0;
+}
+
+.autofill mat-form-field {
+  width: 100%;
+}

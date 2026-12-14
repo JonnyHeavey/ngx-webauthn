@@ -1,0 +1,56 @@
+<mat-card>
+  <mat-card-header>
+    <mat-card-title>Register New Credential (Using Presets)</mat-card-title>
+    <mat-card-subtitle>
+      Create a new WebAuthn credential using preset configurations for common
+      use cases
+    </mat-card-subtitle>
+  </mat-card-header>
+  <mat-card-content>
+    <form class="registration-form">
+      <mat-form-field appearance="outline">
+        <mat-label>Username</mat-label>
+        <input
+          matInput
+          [(ngModel)]="store.registrationForm.username"
+          name="username"
+          required
+        />
+        <mat-icon matSuffix>person</mat-icon>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Display Name</mat-label>
+        <input
+          matInput
+          [(ngModel)]="store.registrationForm.displayName"
+          name="displayName"
+          required
+        />
+        <mat-icon matSuffix>badge</mat-icon>
+      </mat-form-field>
+    </form>
+
+    <div class="actions">
+      <button
+        mat-raised-button
+        color="primary"
+        [disabled]="store.ceremonyPending() || !isRegistrationFormValid()"
+        (click)="register()"
+      >
+        @if (store.isRegistering()) {
+        <mat-spinner diameter="20"></mat-spinner>
+        Registering... } @else {
+        <ng-container>
+          <mat-icon>add</mat-icon>
+          Register Credential
+        </ng-container>
+        }
+      </button>
+    </div>
+
+    @if (store.lastRegistrationResult(); as result) {
+    <app-result-view [title]="resultTitle()" [value]="result" />
+    }
+  </mat-card-content>
+</mat-card>

@@ -1,0 +1,96 @@
+:host {
+  display: block;
+}
+
+.demo-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px;
+  transition: background-color 0.3s ease;
+}
+
+.demo-container.backend-mode-active {
+  background-color: #e3f2fd;
+}
+
+/* Demo Tabs */
+.demo-tabs {
+  margin-bottom: 20px;
+}
+
+.tab-content {
+  padding: 20px 0;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.actions button {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  line-height: normal !important;
+}
+
+.actions button .mat-icon {
+  margin: 0 !important;
+  vertical-align: middle !important;
+}
+
+/* No Credentials */
+.no-credentials {
+  text-align: center;
+  padding: 40px;
+  color: #666;
+}
+
+.no-credentials mat-icon {
+  font-size: 48px;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 16px;
+}
+
+.credential-card {
+  margin: 12px 0;
+  background: #f5f5f5;
+}
+
+.credential-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.credential-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.credential-details .username {
+  color: #666;
+  font-size: 0.9em;
+}
+
+.credential-details .created,
+.credential-details .credential-id {
+  color: #999;
+  font-size: 0.8em;
+}
+
+@media (max-width: 768px) {
+  .demo-container {
+    padding: 10px;
+  }
+
+  .credential-info {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+}

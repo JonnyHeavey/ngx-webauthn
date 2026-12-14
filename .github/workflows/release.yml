@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Show what the release would do and publish nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      DRY_RUN_FLAG: ${{ inputs.dry-run && '--dry-run' || '' }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          registry-url: https://registry.npmjs.org
+
+      - run: npm ci
+      - run: npx nx format:check --all
+      - run: npx nx run-many -t lint build
+      - run: npx nx run-many -t test --coverage
+
+      - name: Set the git author for the release commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Version, changelog, release commit, tag and GitHub release
+        run: npx nx release --projects=ngx-webauthn --skip-publish $DRY_RUN_FLAG
+
+      - name: Build the package at the new version
+        run: npx nx run ngx-webauthn:build
+
+      - name: Publish to npm
+        run: npx nx release publish --projects=ngx-webauthn $DRY_RUN_FLAG

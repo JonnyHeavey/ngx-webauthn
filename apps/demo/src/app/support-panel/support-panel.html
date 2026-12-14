@@ -1,0 +1,54 @@
+<!-- Browser Support Card -->
+<mat-card class="support-card">
+  <mat-card-header>
+    <mat-card-title>
+      <mat-icon>devices</mat-icon>
+      Browser Support
+    </mat-card-title>
+  </mat-card-header>
+  <mat-card-content>
+    <div class="support-info">
+      <div class="support-chips">
+        <mat-chip-set>
+          <mat-chip [color]="store.support().isSupported ? 'primary' : 'warn'">
+            <mat-icon
+              >{{ store.support().isSupported ? 'check_circle' : 'error'
+              }}</mat-icon
+            >
+            WebAuthn {{ store.support().isSupported ? 'Supported' : 'Not
+            Supported' }}
+          </mat-chip>
+          <mat-chip
+            [color]="
+              store.support().isPlatformAuthenticatorAvailable
+                ? 'primary'
+                : 'warn'
+            "
+          >
+            <mat-icon
+              >{{ store.support().isPlatformAuthenticatorAvailable ?
+              'check_circle' : 'error' }}</mat-icon
+            >
+            Platform Authenticator {{
+            store.support().isPlatformAuthenticatorAvailable ? 'Available' :
+            'Not Available' }}
+          </mat-chip>
+          <mat-chip
+            [color]="
+              store.support().isConditionalMediationAvailable
+                ? 'primary'
+                : 'warn'
+            "
+          >
+            <mat-icon
+              >{{ store.support().isConditionalMediationAvailable ?
+              'check_circle' : 'error' }}</mat-icon
+            >
+            Passkey Autofill {{ store.support().isConditionalMediationAvailable
+            ? 'Available' : 'Not Available' }}
+          </mat-chip>
+        </mat-chip-set>
+      </div>
+    </div>
+  </mat-card-content>
+</mat-card>
