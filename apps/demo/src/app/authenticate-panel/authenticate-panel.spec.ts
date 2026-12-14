@@ -509,6 +509,67 @@ describe('AuthenticatePanel', () => {
       expect(element.querySelector('mat-hint')).toBeNull();
     });
 
+    describe('a failure shown under the field', () => {
+      /** A failed request in backend mode; the field has lost focus since. */
+      async function renderFailed() {
+        const rendered = await renderAutofill();
+        rendered.store.toggleMode();
+        await settle(rendered.fixture);
+        await rendered.focus();
+        requests[0].error(new Error('boom'));
+        await settle(rendered.fixture);
+        expect(
+          rendered.element.querySelector('mat-hint')?.textContent
+        ).toContain('Passkey autofill failed: boom');
+        await rendered.blur();
+        return rendered;
+      }
+
+      it('stays while nothing about the mode or the backend changes', async () => {
+        const { element } = await renderFailed();
+
+        expect(element.querySelector('mat-hint')?.textContent).toContain(
+          'Passkey autofill failed: boom'
+        );
+      });
+
+      it('gives way to the waiting hint when the backend health fails', async () => {
+        const { fixture, element, store } = await renderFailed();
+
+        backend.health.mockRejectedValue(new Error('down'));
+        store.checkBackendConnection();
+        await settle(fixture);
+
+        expect(element.textContent).not.toContain('Passkey autofill failed');
+        expect(element.querySelector('mat-hint')?.textContent).toContain(
+          'Passkey autofill starts once the backend is connected.'
+        );
+      });
+
+      it('is not shown again when the backend recovers', async () => {
+        const { fixture, element, store } = await renderFailed();
+        backend.health.mockRejectedValue(new Error('down'));
+        store.checkBackendConnection();
+        await settle(fixture);
+
+        backend.health.mockResolvedValue({ status: 'ok' });
+        store.checkBackendConnection();
+        await settle(fixture);
+
+        expect(element.textContent).not.toContain('Passkey autofill failed');
+      });
+
+      it('is gone in local simulation after a switch from backend mode', async () => {
+        const { fixture, element, store } = await renderFailed();
+
+        store.toggleMode();
+        await settle(fixture);
+
+        expect(element.textContent).not.toContain('Passkey autofill failed');
+        expect(element.querySelector('mat-hint')).toBeNull();
+      });
+    });
+
     it('cancels the request while a ceremony runs, and starts a new one when it ends if the field still has focus', async () => {
       const { fixture, store, focus } = await renderAutofill();
       await focus();

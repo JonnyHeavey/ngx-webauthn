@@ -79,7 +79,11 @@ export class AuthenticatePanel {
     // request starts if the field still has focus, else on its next focus.
     effect((onCleanup) => {
       this.store.mode(); // read so that a mode switch cancels the request
-      onCleanup(() => this.autofillRequest.unsubscribe());
+      onCleanup(() => {
+        this.autofillRequest.unsubscribe();
+        // A failure belongs to the mode and backend session that produced it.
+        this.autofillProblem.set(null);
+      });
       if (this.autofillAllowed()) {
         untracked(() => this.startAutofillIfFocused());
       }
