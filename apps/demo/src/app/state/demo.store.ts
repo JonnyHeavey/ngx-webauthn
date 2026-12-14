@@ -99,10 +99,10 @@ export class DemoStore {
   readonly isDirectRegistering = signal(false);
   readonly isDirectAuthenticating = signal(false);
   /**
-   * True while any ceremony the visitor started runs, in any panel. The library
-   * allows one at a time, so every ceremony button is disabled meanwhile. The
-   * passkey-autofill request sets no flag: it is a background request, and a
-   * ceremony the visitor starts aborts it.
+   * True while any ceremony the visitor started runs, in any panel. The browser
+   * refuses a second WebAuthn request while one is pending, so every ceremony
+   * button is disabled meanwhile. The passkey-autofill request sets no flag:
+   * it is a background request, and a ceremony the visitor starts aborts it.
    */
   readonly ceremonyPending = computed(
     () =>
@@ -390,8 +390,9 @@ export class DemoStore {
   }
 
   /**
-   * An unknown credential gets an explanation, since the browser offered a
-   * passkey that this backend cannot use, and is signalled to the browser.
+   * Shows the backend's rejection of a sign-in. An unknown credential also gets
+   * an explanation and is signalled to the browser, because the browser offered
+   * a passkey that this backend cannot use.
    */
   private showAuthenticationRejection(
     credentialId: string,

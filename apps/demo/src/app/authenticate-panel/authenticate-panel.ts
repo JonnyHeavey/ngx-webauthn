@@ -74,9 +74,10 @@ export class AuthenticatePanel {
   private autofillRequest = Subscription.EMPTY;
 
   constructor() {
-    // A request starts only when the field is focused. A ceremony the user
-    // starts, in any panel, or a mode switch cancels it; once that ends, a new
-    // request starts if the field still has focus, else on its next focus.
+    // A request starts only when the field is focused. A ceremony the visitor
+    // starts in any panel, a mode switch, or the backend ceasing to be
+    // confirmed healthy cancels it. When the request may run again, a new one
+    // starts if the field still has focus, else on its next focus.
     effect((onCleanup) => {
       this.store.mode(); // read so that a mode switch cancels the request
       onCleanup(() => {
