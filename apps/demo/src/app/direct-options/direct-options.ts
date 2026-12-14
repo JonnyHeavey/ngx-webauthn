@@ -89,7 +89,7 @@ export class DirectOptions {
           name: username,
           displayName,
         });
-        // An outcome shown after a mode switch would mislabel it.
+        // A mode switch drops the outcome of every ceremony still running.
         if (this.store.isModeSession(session)) {
           this.store.lastRegistrationResult.set(result);
           this.store.showMessage(
@@ -128,7 +128,7 @@ export class DirectOptions {
 
     this.webAuthnService.authenticate(customOptions).subscribe({
       next: (result) => {
-        // An outcome shown after a mode switch would mislabel it.
+        // A mode switch drops the outcome of every ceremony still running.
         if (this.store.isModeSession(session)) {
           this.store.lastAuthenticationResult.set(result);
           this.store.showMessage(

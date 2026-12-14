@@ -197,11 +197,10 @@ export class DemoStore {
   }
 
   /**
-   * The mode session a ceremony starts in. Every mode switch ends it, even a
-   * switch back to the same mode, so that a ceremony the visitor started
-   * earlier can tell, at each later step, that its outcome no longer belongs
-   * on screen: capture it when the visitor starts the ceremony and ask
-   * `isModeSession` before showing anything.
+   * The mode session a ceremony starts in. Every mode switch ends it, so a
+   * switch away and back starts a new session. Capture it when the visitor
+   * starts a ceremony, and call `isModeSession` before showing any outcome of
+   * that ceremony.
    */
   modeSession(): number {
     return this.modeSwitchCount;
@@ -246,9 +245,9 @@ export class DemoStore {
   /**
    * Sends the response to the backend. The success state is set only when the
    * backend says `verified: true`; a rejection or a failed call leaves it null.
-   * A ceremony that outlives its mode session, by default the one running when
-   * this is called, sends nothing, sets nothing, shows nothing and returns
-   * false.
+   * If `session` (by default the current one) has ended, this sends nothing
+   * and returns false. If it ends while the backend replies, this sets, shows
+   * and signals nothing and returns false.
    */
   async verifyRegistration(
     response: RegistrationResponseJSON,

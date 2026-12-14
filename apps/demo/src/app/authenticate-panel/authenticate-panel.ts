@@ -82,7 +82,7 @@ export class AuthenticatePanel {
       this.store.mode(); // read so that a mode switch cancels the request
       onCleanup(() => {
         this.autofillRequest.unsubscribe();
-        // A failure belongs to the mode and backend session that produced it.
+        // Whatever cancels the request also clears a shown failure.
         this.autofillProblem.set(null);
       });
       if (this.autofillAllowed()) {
