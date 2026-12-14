@@ -23,7 +23,10 @@ describe('ModeSwitch', () => {
           useValue: { getSupport: () => of({ isSupported: true }) },
         },
         { provide: BackendClient, useValue: backend },
-        { provide: MatSnackBar, useValue: { open: jest.fn() } },
+        {
+          provide: MatSnackBar,
+          useValue: { open: jest.fn(), dismiss: jest.fn() },
+        },
         {
           provide: WEBAUTHN_CONFIG,
           useValue: { relyingParty: { name: 'Demo', id: 'localhost' } },

@@ -30,7 +30,7 @@ async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
 describe('AuthenticatePanel', () => {
   let service: { authenticateRemote: jest.Mock; authenticate: jest.Mock };
   let backend: { health: jest.Mock; verifyAuthentication: jest.Mock };
-  let snackBar: { open: jest.Mock };
+  let snackBar: { open: jest.Mock; dismiss: jest.Mock };
 
   async function render(conditional = false) {
     localStorage.setItem(
@@ -97,7 +97,7 @@ describe('AuthenticatePanel', () => {
         .fn()
         .mockResolvedValue({ verified: true, username: 'alice' }),
     };
-    snackBar = { open: jest.fn() };
+    snackBar = { open: jest.fn(), dismiss: jest.fn() };
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 

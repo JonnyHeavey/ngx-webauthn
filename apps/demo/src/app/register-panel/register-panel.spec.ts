@@ -27,7 +27,7 @@ async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
 describe('RegisterPanel', () => {
   let service: { registerRemote: jest.Mock; register: jest.Mock };
   let backend: { health: jest.Mock; verifyRegistration: jest.Mock };
-  let snackBar: { open: jest.Mock };
+  let snackBar: { open: jest.Mock; dismiss: jest.Mock };
 
   function render() {
     TestBed.configureTestingModule({
@@ -73,7 +73,7 @@ describe('RegisterPanel', () => {
       health: jest.fn().mockResolvedValue({ status: 'ok' }),
       verifyRegistration: jest.fn().mockResolvedValue({ verified: true }),
     };
-    snackBar = { open: jest.fn() };
+    snackBar = { open: jest.fn(), dismiss: jest.fn() };
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 

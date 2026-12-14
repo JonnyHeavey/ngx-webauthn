@@ -183,6 +183,7 @@ export class DemoStore {
     this.healthCheckCount++; // a check still in flight belongs to the session that ended
     this.modeSwitchCount++;
     this.clearResults();
+    this.snackBar.dismiss(); // a message about the mode that ended
 
     if (next === 'backend') {
       this.backendStatus.set('checking');

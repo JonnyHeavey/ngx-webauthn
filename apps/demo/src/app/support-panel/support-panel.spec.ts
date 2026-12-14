@@ -40,7 +40,10 @@ describe('SupportPanel', () => {
           provide: BackendClient,
           useValue: { health: jest.fn().mockResolvedValue({ status: 'ok' }) },
         },
-        { provide: MatSnackBar, useValue: { open: jest.fn() } },
+        {
+          provide: MatSnackBar,
+          useValue: { open: jest.fn(), dismiss: jest.fn() },
+        },
         {
           provide: WEBAUTHN_CONFIG,
           useValue: { relyingParty: { name: 'Demo', id: 'localhost' } },

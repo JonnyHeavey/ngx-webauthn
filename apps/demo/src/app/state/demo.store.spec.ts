@@ -31,7 +31,7 @@ describe('DemoStore', () => {
     verifyRegistration: jest.Mock;
     verifyAuthentication: jest.Mock;
   };
-  let snackBar: { open: jest.Mock };
+  let snackBar: { open: jest.Mock; dismiss: jest.Mock };
 
   function createStore(): DemoStore {
     TestBed.configureTestingModule({
@@ -70,7 +70,7 @@ describe('DemoStore', () => {
         .fn()
         .mockResolvedValue({ verified: true, username: 'alice' }),
     };
-    snackBar = { open: jest.fn() };
+    snackBar = { open: jest.fn(), dismiss: jest.fn() };
   });
 
   afterEach(() => {
@@ -130,6 +130,21 @@ describe('DemoStore', () => {
 
       store.toggleMode();
       expect(backend.health).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['to backend mode', 0],
+      ['back to local simulation', 1],
+    ])('dismisses an open message when switching %s', (_name, earlier) => {
+      const store = createStore();
+      for (let i = 0; i < earlier; i++) {
+        store.toggleMode();
+      }
+      snackBar.dismiss.mockClear();
+
+      store.toggleMode();
+
+      expect(snackBar.dismiss).toHaveBeenCalledTimes(1);
     });
 
     it('clears the server challenge on leaving backend mode', () => {
