@@ -1,6 +1,6 @@
 {
   "name": "ngx-webauthn",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Angular service for WebAuthn passkey registration and authentication, built on the browser's own option and response types.",
   "license": "MIT",
   "author": "Jonny Heavey",
