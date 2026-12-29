@@ -1,11 +1,10 @@
 import { Component, inject } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
-import { RouterModule } from '@angular/router';
 import { DemoShell } from './demo-shell/demo-shell';
 import { localhostUrlFor, PAGE_URL } from './page-url';
 
 @Component({
-  imports: [DemoShell, MatCardModule, RouterModule],
+  imports: [DemoShell, MatCardModule],
   selector: 'app-root',
   templateUrl: './app.html',
   styleUrl: './app.scss',

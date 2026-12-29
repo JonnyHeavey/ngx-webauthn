@@ -4,15 +4,12 @@ import {
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
-import { provideRouter } from '@angular/router';
 import { provideWebAuthn } from 'ngx-webauthn';
-import { appRoutes } from './app.routes';
 import { BACKEND_URL } from './state/backend-client';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(appRoutes),
     provideAnimationsAsync(),
     provideHttpClient(),
     provideWebAuthn({
