@@ -56,7 +56,8 @@ export interface RegisterConfig
    * Challenge for the registration (required)
    * Must be provided by the server for security
    * A string is base64url; any other value is the raw bytes
-   * The builder rejects a challenge of zero bytes
+   * The builder throws `InvalidOptionsError` if it is empty or decodes to no
+   * bytes
    */
   challenge: Base64URLString | BufferSource;
 
@@ -72,6 +73,8 @@ export interface RegisterConfig
    * store it with the account. It must not contain the username or any
    * other personal data (WebAuthn Level 3 §14.6.1).
    * A string is base64url; any other value is the raw bytes
+   * The builder throws `InvalidOptionsError` if it is empty or decodes to no
+   * bytes
    */
   userId: Base64URLString | BufferSource;
 
@@ -102,7 +105,8 @@ export interface AuthenticateConfig
    * Challenge for the authentication (required)
    * Must be provided by the server for security
    * A string is base64url; any other value is the raw bytes
-   * The builder rejects a challenge of zero bytes
+   * The builder throws `InvalidOptionsError` if it is empty or decodes to no
+   * bytes
    */
   challenge: Base64URLString | BufferSource;
 

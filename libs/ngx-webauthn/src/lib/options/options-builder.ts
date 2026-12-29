@@ -26,7 +26,7 @@ type Preset = (typeof PRESET_MAP)[PresetName];
  * Turns a `RegisterConfig` into `PublicKeyCredentialCreationOptions`.
  *
  * @throws {InvalidOptionsError} When the config is incomplete or malformed,
- * including a `challenge` of zero bytes.
+ * including a `userId` or `challenge` that is empty or decodes to no bytes.
  */
 export function buildRegistrationOptions(
   config: RegisterConfig,
@@ -83,7 +83,7 @@ export function buildRegistrationOptions(
  * Turns an `AuthenticateConfig` into `PublicKeyCredentialRequestOptions`.
  *
  * @throws {InvalidOptionsError} When the config is incomplete or malformed,
- * including a `challenge` of zero bytes.
+ * including a `challenge` that is empty or decodes to no bytes.
  */
 export function buildAuthenticationOptions(
   config: AuthenticateConfig,

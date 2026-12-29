@@ -192,7 +192,7 @@ export class WebAuthnService {
    * @param config Preset config; `userId` and `challenge` come from your server
    * @returns Options for `navigator.credentials.create()`
    * @throws {InvalidOptionsError} When the config is incomplete or malformed,
-   * including a `challenge` of zero bytes
+   * including a `userId` or `challenge` that is empty or decodes to no bytes
    *
    * @example
    * ```typescript
@@ -223,7 +223,7 @@ export class WebAuthnService {
    * @param config Preset config; `challenge` comes from your server
    * @returns Options for `navigator.credentials.get()`
    * @throws {InvalidOptionsError} When the config is incomplete or malformed,
-   * including a `challenge` of zero bytes
+   * including a `challenge` that is empty or decodes to no bytes
    *
    * @example
    * ```typescript
