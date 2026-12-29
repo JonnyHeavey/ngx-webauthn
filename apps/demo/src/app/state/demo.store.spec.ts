@@ -485,6 +485,28 @@ describe('DemoStore', () => {
       expect(store.verifiedRegistration()).toBeNull();
     });
 
+    it('keeps a verified registration verified, and only logs, when onRegistered throws', async () => {
+      const failure = new DOMException('quota', 'QuotaExceededError');
+      const store = createStore();
+
+      const verified = await store.verifyRegistration(
+        registration,
+        'bob',
+        store.modeSession(),
+        () => {
+          throw failure;
+        }
+      );
+
+      expect(verified).toBe(true);
+      expect(store.verifiedRegistration()).toEqual({ username: 'bob' });
+      expect(snackBar.open).not.toHaveBeenCalled();
+      expect(console.error).toHaveBeenCalledWith(
+        'Failed to save the registered credential:',
+        failure
+      );
+    });
+
     it('clears an earlier registration success state when a later verify fails', async () => {
       const store = createStore();
       await store.verifyRegistration(registration, 'bob');

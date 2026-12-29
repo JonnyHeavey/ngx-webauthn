@@ -249,7 +249,8 @@ export class DemoStore {
    * and returns false. If it ends while the backend replies, this sets, shows
    * and signals nothing and returns false.
    * `onRegistered` runs on every `verified: true` reply, even after `session`
-   * has ended, because the backend has then stored the credential.
+   * has ended, because the backend has then stored the credential. If it
+   * throws, the error is only logged: the backend's verification still stands.
    */
   async verifyRegistration(
     response: RegistrationResponseJSON,
@@ -264,7 +265,11 @@ export class DemoStore {
     try {
       const reply = await this.backend.verifyRegistration(response);
       if (reply.verified) {
-        onRegistered();
+        try {
+          onRegistered();
+        } catch (error) {
+          console.error('Failed to save the registered credential:', error);
+        }
       }
       if (!this.isModeSession(session)) {
         return false;
