@@ -314,7 +314,7 @@ npm run backend:start   # terminal 1: the demo backend on http://localhost:3001
 npx nx serve demo       # terminal 2: the demo on http://localhost:4200
 ```
 
-See the [demo README](apps/demo/README.md) and the [backend README](apps/webauthn-backend/README.md). The backend keeps everything in memory, requests user verification as `preferred` without requiring it, and is not for production.
+See the [demo README](apps/demo/README.md) and the [backend README](apps/webauthn-backend/README.md). The backend requires user verification, keeps everything in memory and is not for production.
 
 ## Migrating from 1.0
 

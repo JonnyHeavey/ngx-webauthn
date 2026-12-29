@@ -23,6 +23,8 @@ export interface CeremonyOverrides {
   origin?: string;
   /** The RP id the authenticator hashes into the authenticator data. */
   rpID?: string;
+  /** `false` leaves the user-verified (UV) flag clear. */
+  userVerified?: boolean;
 }
 
 export interface SignOverrides extends CeremonyOverrides {
@@ -78,7 +80,7 @@ export function createSoftwareAuthenticator(defaults: {
       ]);
       const authData = Buffer.concat([
         rpIdHash(overrides.rpID ?? defaults.rpID),
-        Buffer.from([FLAG_UP | FLAG_UV | FLAG_AT]),
+        Buffer.from([userFlags(overrides.userVerified) | FLAG_AT]),
         counterBytes(0),
         Buffer.alloc(16),
         uint16(credential.id.length),
@@ -126,7 +128,7 @@ export function createSoftwareAuthenticator(defaults: {
 
       const authData = Buffer.concat([
         rpIdHash(overrides.rpID ?? options.rpId ?? defaults.rpID),
-        Buffer.from([FLAG_UP | FLAG_UV]),
+        Buffer.from([userFlags(overrides.userVerified)]),
         counterBytes(overrides.counter ?? credential.counter),
       ]);
       const clientDataJSON = clientData(
@@ -154,6 +156,11 @@ export function createSoftwareAuthenticator(defaults: {
       };
     },
   };
+}
+
+/** The user is always present; verified unless a test says otherwise. */
+function userFlags(userVerified = true): number {
+  return userVerified ? FLAG_UP | FLAG_UV : FLAG_UP;
 }
 
 function userHandleField(

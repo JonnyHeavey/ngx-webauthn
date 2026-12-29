@@ -50,7 +50,7 @@ export function registrationOptions(
     attestationType: 'none',
     authenticatorSelection: {
       residentKey: 'preferred',
-      userVerification: 'preferred',
+      userVerification: 'required',
     },
   });
 }
@@ -65,7 +65,7 @@ export function verifyRegistration(
     expectedChallenge,
     expectedOrigin: rp.origin,
     expectedRPID: rp.rpID,
-    requireUserVerification: false,
+    requireUserVerification: true,
   });
 }
 
@@ -75,7 +75,7 @@ export function authenticationOptions(
 ) {
   return generateAuthenticationOptions({
     rpID: rp.rpID,
-    userVerification: 'preferred',
+    userVerification: 'required',
     allowCredentials: credentials.map(({ id, transports }) => ({
       id,
       transports,
@@ -95,6 +95,6 @@ export function verifyAuthentication(
     expectedOrigin: rp.origin,
     expectedRPID: rp.rpID,
     credential,
-    requireUserVerification: false,
+    requireUserVerification: true,
   });
 }

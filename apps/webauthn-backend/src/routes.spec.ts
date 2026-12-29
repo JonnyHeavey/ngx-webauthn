@@ -186,6 +186,12 @@ describe('backend routes', () => {
       expect(res.body).toEqual({ error: USERNAME_TAKEN });
     });
 
+    it('require user verification', async () => {
+      const options = await registrationOptions('ada');
+
+      expect(options.authenticatorSelection?.userVerification).toBe('required');
+    });
+
     it('need a username', async () => {
       const res = await api.post(`${API}/register/options`).send({});
 
@@ -207,6 +213,16 @@ describe('backend routes', () => {
       const options = await authenticationOptions('nobody');
 
       expect(options.allowCredentials ?? []).toEqual([]);
+    });
+
+    it('require user verification', async () => {
+      await register('ada');
+
+      const named = await authenticationOptions('ada');
+      const discoverable = await authenticationOptions();
+
+      expect(named.userVerification).toBe('required');
+      expect(discoverable.userVerification).toBe('required');
     });
 
     describe('naming a credentialId', () => {
@@ -305,6 +321,13 @@ describe('backend routes', () => {
       expectRejected(
         await verifyAuthentication(await signIn({ rpID: 'evil.example' })),
         /RP ID/
+      );
+    });
+
+    it('user not verified', async () => {
+      expectRejected(
+        await verifyAuthentication(await signIn({ userVerified: false })),
+        /[Uu]ser verification/
       );
     });
 
@@ -417,6 +440,20 @@ describe('backend routes', () => {
         ),
         /RP ID/
       );
+    });
+
+    it('user not verified, and stores no credential', async () => {
+      const options = await registrationOptions('ada');
+
+      expectRejected(
+        await verifyRegistration(
+          authenticator.create(options, { userVerified: false })
+        ),
+        /[Uu]ser verification/
+      );
+      expect(
+        (await authenticationOptions('ada')).allowCredentials ?? []
+      ).toEqual([]);
     });
 
     it('replayed challenge', async () => {

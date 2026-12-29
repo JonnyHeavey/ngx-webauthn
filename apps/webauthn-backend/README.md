@@ -49,7 +49,7 @@ Both register routes answer 409 for a username that already has a passkey: `{ "e
 - Authentication looks the credential up by `response.id`, rejects the response when it carries a `userHandle` that is not the handle of the account that owns the credential (WebAuthn Level 3, section 7.2, step 6), and does not reject a response with no `userHandle`; step 6 also requires the handle to be present when the user was not identified before the ceremony, and this demo backend does not enforce that part. It then verifies the signature, challenge, origin, RP id and signature counter with `verifyAuthenticationResponse`, and stores the new counter. A counter that does not advance is rejected when the stored or the reported counter is non-zero.
 - With a `credentialId`, the authentication options list only that credential, with its transports, whatever `username` the body carries. An unknown `credentialId` is refused with 404 `{ "error" }`, and one that is not a string with 400.
 - With no `credentialId` and a known `username`, the authentication options list that user's credentials in `allowCredentials`. With neither, or an unknown `username`, the list is empty and the browser offers any discoverable credential.
-- User verification is requested as `preferred` and is not required.
+- User verification is required. Both options routes request it as `required`, and both verify routes reject a response whose user-verified (UV) flag is clear. An authenticator that cannot verify the user, with a PIN or biometric for example, cannot register or sign in.
 - A restart clears all challenges, users and credentials.
 
 ## Layout
