@@ -25,7 +25,8 @@ type Preset = (typeof PRESET_MAP)[PresetName];
 /**
  * Turns a `RegisterConfig` into `PublicKeyCredentialCreationOptions`.
  *
- * @throws {InvalidOptionsError} When the config is incomplete or malformed.
+ * @throws {InvalidOptionsError} When the config is incomplete or malformed,
+ * including a `challenge` of zero bytes.
  */
 export function buildRegistrationOptions(
   config: RegisterConfig,
@@ -81,7 +82,8 @@ export function buildRegistrationOptions(
 /**
  * Turns an `AuthenticateConfig` into `PublicKeyCredentialRequestOptions`.
  *
- * @throws {InvalidOptionsError} When the config is incomplete or malformed.
+ * @throws {InvalidOptionsError} When the config is incomplete or malformed,
+ * including a `challenge` of zero bytes.
  */
 export function buildAuthenticationOptions(
   config: AuthenticateConfig,
@@ -155,13 +157,14 @@ function definedFields<T extends object>(value: T | undefined): Partial<T> {
 function requireChallenge(
   challenge: Base64URLString | BufferSource | undefined
 ): ArrayBuffer {
-  if (!challenge) {
+  const buffer = challenge ? toBuffer(challenge, 'challenge') : undefined;
+  if (!buffer || buffer.byteLength === 0) {
     throw new InvalidOptionsError(
       'A challenge is required. The server must generate it; ' +
         'use registerRemote() or authenticateRemote() to fetch server options.'
     );
   }
-  return toBuffer(challenge, 'challenge');
+  return buffer;
 }
 
 function requireUserId(

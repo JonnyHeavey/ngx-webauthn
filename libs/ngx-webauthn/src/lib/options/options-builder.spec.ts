@@ -51,6 +51,17 @@ function authenticateConfig(
 const bytesOf = (buffer: BufferSource | undefined) =>
   new Uint8Array(buffer as ArrayBuffer);
 
+const EMPTY_CHALLENGES: [string, Base64URLString | BufferSource][] = [
+  ['an empty string', ''],
+  ['one padding character, which decodes to no bytes', '='],
+  ['two padding characters, which decode to no bytes', '=='],
+  ['an empty ArrayBuffer', new ArrayBuffer(0)],
+  ['an empty Uint8Array', new Uint8Array(0)],
+  ['an empty DataView', new DataView(new ArrayBuffer(0))],
+  ['a zero-length Uint8Array over bytes', new Uint8Array(4).subarray(2, 2)],
+  ['a zero-length DataView over bytes', new DataView(new ArrayBuffer(4), 2, 0)],
+];
+
 describe('buildRegistrationOptions', () => {
   it('should build creation options with the relying party, user and challenge', () => {
     const options = buildRegistrationOptions(
@@ -455,6 +466,29 @@ describe('buildRegistrationOptions', () => {
   });
 
   describe('validation', () => {
+    it.each(EMPTY_CHALLENGES)(
+      'should throw InvalidOptionsError when the challenge is %s',
+      (_label, challenge) => {
+        const build = () =>
+          buildRegistrationOptions(
+            registerConfig({ challenge }),
+            serviceConfig()
+          );
+
+        expect(build).toThrow(InvalidOptionsError);
+        expect(build).toThrow('A challenge is required');
+      }
+    );
+
+    it('should accept a challenge of one byte', () => {
+      const options = buildRegistrationOptions(
+        registerConfig({ challenge: new Uint8Array([7]) }),
+        serviceConfig()
+      );
+
+      expect(bytesOf(options.challenge)).toEqual(new Uint8Array([7]));
+    });
+
     it.each([
       ['the username is empty', { username: '' }],
       ['the username is not a string', { username: 42 as unknown as string }],
@@ -614,6 +648,29 @@ describe('buildAuthenticationOptions', () => {
   });
 
   describe('validation', () => {
+    it.each(EMPTY_CHALLENGES)(
+      'should throw InvalidOptionsError when the challenge is %s',
+      (_label, challenge) => {
+        const build = () =>
+          buildAuthenticationOptions(
+            authenticateConfig({ challenge }),
+            serviceConfig()
+          );
+
+        expect(build).toThrow(InvalidOptionsError);
+        expect(build).toThrow('A challenge is required');
+      }
+    );
+
+    it('should accept a challenge of one byte', () => {
+      const options = buildAuthenticationOptions(
+        authenticateConfig({ challenge: new Uint8Array([7]) }),
+        serviceConfig()
+      );
+
+      expect(bytesOf(options.challenge)).toEqual(new Uint8Array([7]));
+    });
+
     it.each([
       ['the challenge is missing', { challenge: undefined }],
       [

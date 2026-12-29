@@ -56,6 +56,7 @@ export interface RegisterConfig
    * Challenge for the registration (required)
    * Must be provided by the server for security
    * A string is base64url; any other value is the raw bytes
+   * The builder rejects a challenge of zero bytes
    */
   challenge: Base64URLString | BufferSource;
 
@@ -101,6 +102,7 @@ export interface AuthenticateConfig
    * Challenge for the authentication (required)
    * Must be provided by the server for security
    * A string is base64url; any other value is the raw bytes
+   * The builder rejects a challenge of zero bytes
    */
   challenge: Base64URLString | BufferSource;
 
