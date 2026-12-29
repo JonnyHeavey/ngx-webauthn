@@ -6,34 +6,20 @@
  */
 
 import { InjectionToken } from '@angular/core';
+import { DEFAULT_PUB_KEY_CRED_PARAMS } from '../presets/webauthn.presets';
 
 /**
- * Required relying party configuration
- */
-export interface RelyingPartyConfig {
-  /**
-   * Human-readable identifier for the Relying Party
-   * @example "ACME Corporation"
-   */
-  name: string;
-
-  /**
-   * A valid domain string that identifies the Relying Party on whose behalf a given registration or authentication ceremony is being performed
-   * @example "login.example.com" or "example.com"
-   */
-  id?: string;
-}
-
-/**
- * Configuration interface for WebAuthn service
- * Now includes required relying party information and advanced options
+ * Configuration of the WebAuthn service, given to `provideWebAuthn`.
  */
 export interface WebAuthnConfig {
   /**
-   * Required relying party information for WebAuthn operations
-   * This is critical for security - must be configured properly for production use
+   * The relying party. `name` is shown to the user; `id` is a domain string
+   * that scopes credentials, and when absent the browser uses the page's host.
+   * Set it deliberately for production: it decides which credentials a user
+   * can sign in with.
+   * @example { name: 'ACME Corporation', id: 'example.com' }
    */
-  relyingParty: RelyingPartyConfig;
+  relyingParty: PublicKeyCredentialRpEntity;
 
   /**
    * Default timeout for WebAuthn operations in milliseconds
@@ -48,19 +34,15 @@ export interface WebAuthnConfig {
   defaultAlgorithms?: PublicKeyCredentialParameters[];
 
   /**
-   * Whether to enforce user verification by default
-   * @default false
-   */
-  enforceUserVerification?: boolean;
-
-  /**
    * Default attestation conveyance preference
    * @default "none"
    */
   defaultAttestation?: AttestationConveyancePreference;
 
   /**
-   * Default authenticator selection criteria
+   * Default authenticator selection criteria. Its `userVerification` is also
+   * the default for authentication options built from a config.
+   * @default { userVerification: 'preferred' }
    */
   defaultAuthenticatorSelection?: AuthenticatorSelectionCriteria;
 
@@ -82,7 +64,14 @@ export interface WebAuthnConfig {
 
     /** HTTP request configuration */
     requestOptions?: {
-      /** Network timeout in milliseconds (separate from WebAuthn timeout) */
+      /**
+       * Network timeout in milliseconds for the options request, apart from
+       * the ceremony's timeout. A value of `0` is kept and passed to the RxJS
+       * `timeout` operator, so the request fails with `WebAuthnTimeoutError`
+       * at once.
+       *
+       * @default 10000
+       */
       timeout?: number;
     };
   };
@@ -91,19 +80,21 @@ export interface WebAuthnConfig {
 /**
  * Default configuration for WebAuthn service
  * Note: relyingParty must be provided by the application
+ *
+ * Frozen, with every object inside it, because each config that
+ * `createWebAuthnConfig` builds shares these objects.
  */
-export const DEFAULT_WEBAUTHN_CONFIG: Omit<WebAuthnConfig, 'relyingParty'> = {
-  defaultTimeout: 60000,
-  defaultAlgorithms: [
-    { type: 'public-key', alg: -7 }, // ES256 (ECDSA w/ SHA-256)
-    { type: 'public-key', alg: -257 }, // RS256 (RSASSA-PKCS1-v1_5 w/ SHA-256)
-  ],
-  enforceUserVerification: false,
-  defaultAttestation: 'none',
-  defaultAuthenticatorSelection: {
-    userVerification: 'preferred',
-  },
-};
+export const DEFAULT_WEBAUTHN_CONFIG: Omit<WebAuthnConfig, 'relyingParty'> =
+  deepFreeze({
+    defaultTimeout: 60000,
+    defaultAlgorithms: DEFAULT_PUB_KEY_CRED_PARAMS.map((params) => ({
+      ...params,
+    })),
+    defaultAttestation: 'none',
+    defaultAuthenticatorSelection: {
+      userVerification: 'preferred',
+    },
+  });
 
 /**
  * Injection token for WebAuthn configuration
@@ -113,17 +104,25 @@ export const WEBAUTHN_CONFIG = new InjectionToken<WebAuthnConfig>(
 );
 
 /**
- * Creates a complete WebAuthn configuration with required relying party information
- * @param relyingParty Required relying party configuration
- * @param overrides Optional configuration overrides
+ * Fills the defaults of a WebAuthn configuration. A value you set wins; a
+ * field that is missing or `undefined` takes the default.
+ * @param config Your configuration, with the required relying party
+ * @returns The configuration with every default filled
  */
-export function createWebAuthnConfig(
-  relyingParty: RelyingPartyConfig,
-  overrides?: Partial<Omit<WebAuthnConfig, 'relyingParty'>>
-): WebAuthnConfig {
-  return {
-    relyingParty,
-    ...DEFAULT_WEBAUTHN_CONFIG,
-    ...overrides,
-  };
+export function createWebAuthnConfig(config: WebAuthnConfig): WebAuthnConfig {
+  const given = Object.fromEntries(
+    Object.entries(config).filter(([, value]) => value !== undefined)
+  );
+
+  return { ...DEFAULT_WEBAUTHN_CONFIG, ...given } as WebAuthnConfig;
+}
+
+function deepFreeze<T extends object>(value: T): T {
+  for (const nested of Object.values(value)) {
+    if (nested !== null && typeof nested === 'object') {
+      deepFreeze(nested);
+    }
+  }
+  Object.freeze(value);
+  return value;
 }

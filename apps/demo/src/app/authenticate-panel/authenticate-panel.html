@@ -1,0 +1,71 @@
+<mat-card>
+  <mat-card-header>
+    <mat-card-title
+      >Authenticate with Credential (Using Presets)</mat-card-title
+    >
+    <mat-card-subtitle>
+      Use an existing WebAuthn credential to authenticate with preset
+      configurations
+    </mat-card-subtitle>
+  </mat-card-header>
+  <mat-card-content>
+    @if (autofillAvailable()) {
+    <div class="autofill">
+      <h3>Sign in with a passkey</h3>
+      <p>
+        Focus the field: the browser offers the passkeys it holds for this site.
+        Pick one to sign in without pressing a button.
+      </p>
+      <mat-form-field appearance="outline">
+        <mat-label>Username</mat-label>
+        <input
+          matInput
+          name="autofillUsername"
+          autocomplete="username webauthn"
+          (focus)="onAutofillFocus()"
+          (blur)="onAutofillBlur()"
+        />
+        <mat-icon matSuffix>key</mat-icon>
+        @if (autofillProblem(); as problem) {
+        <mat-hint>{{ problem }}</mat-hint>
+        } @else if (autofillWaitingForBackend()) {
+        <mat-hint
+          >Passkey autofill starts once the backend is connected.</mat-hint
+        >
+        }
+      </mat-form-field>
+    </div>
+    } @if (store.storedCredentials().length === 0) {
+    <div class="no-credentials">
+      <mat-icon>info</mat-icon>
+      <p>No credentials available. Please register a credential first.</p>
+    </div>
+    } @else {
+    <app-credential-list (authenticate)="authenticate($event)" />
+
+    <mat-divider></mat-divider>
+
+    <div class="auth-all">
+      <h3>Authenticate with Any Credential</h3>
+      <p>Let the authenticator choose which credential to use</p>
+      <button
+        mat-raised-button
+        color="primary"
+        [disabled]="store.ceremonyPending()"
+        (click)="authenticate()"
+      >
+        @if (store.isAuthenticating()) {
+        <mat-spinner diameter="20"></mat-spinner>
+        Authenticating... } @else {
+        <ng-container>
+          <mat-icon>login</mat-icon>
+          Authenticate with Any Credential
+        </ng-container>
+        }
+      </button>
+    </div>
+    } @if (store.lastAuthenticationResult(); as result) {
+    <app-result-view [title]="resultTitle()" [value]="result" />
+    }
+  </mat-card-content>
+</mat-card>

@@ -1,0 +1,57 @@
+:host {
+  display: block;
+}
+
+.direct-options-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.direct-options-info {
+  margin-bottom: 20px;
+  padding: 16px;
+  background-color: #f5f5f5;
+  border-radius: 8px;
+}
+
+.direct-options-info code {
+  background-color: #e0e0e0;
+  padding: 2px 4px;
+  border-radius: 3px;
+  font-family: 'Roboto Mono', monospace;
+}
+
+.direct-options-example {
+  margin-top: 24px;
+  padding: 16px;
+  background-color: #f8f9fa;
+  border-radius: 8px;
+  border-left: 4px solid #2196f3;
+}
+
+.direct-options-example h4 {
+  margin-top: 0;
+  color: #1976d2;
+}
+
+.direct-options-example pre {
+  background-color: #fff;
+  padding: 12px;
+  border-radius: 4px;
+  overflow-x: auto;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.direct-options-example code {
+  font-family: 'Roboto Mono', monospace;
+}
+
+/* Spinner */
+mat-spinner {
+  margin-right: 8px !important;
+  vertical-align: middle !important;
+  display: inline-flex !important;
+  align-items: center !important;
+}

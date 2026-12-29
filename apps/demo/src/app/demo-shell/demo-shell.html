@@ -1,0 +1,86 @@
+<div class="demo-container" [class.backend-mode-active]="store.isBackend()">
+  <app-mode-switch />
+
+  <app-support-panel />
+
+  <mat-tab-group class="demo-tabs">
+    <mat-tab label="Preset Registration">
+      <div class="tab-content">
+        <app-register-panel />
+      </div>
+    </mat-tab>
+
+    <mat-tab label="Preset Authentication">
+      <div class="tab-content">
+        <app-authenticate-panel />
+      </div>
+    </mat-tab>
+
+    <mat-tab label="Manage Credentials">
+      <div class="tab-content">
+        <mat-card>
+          <mat-card-header>
+            <mat-card-title>Stored Credentials</mat-card-title>
+            <mat-card-subtitle>
+              Manage your registered WebAuthn credentials
+            </mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-content>
+            @if (store.storedCredentials().length === 0) {
+            <div class="no-credentials">
+              <mat-icon>info</mat-icon>
+              <p>
+                No credentials stored. Register a credential to get started.
+              </p>
+            </div>
+            } @else { @for (credential of store.storedCredentials(); track
+            credential.id) {
+            <mat-card class="credential-card">
+              <mat-card-content>
+                <div class="credential-info">
+                  <div class="credential-details">
+                    <strong>{{ credential.displayName }}</strong>
+                    <span class="username">{{ credential.name }}</span>
+                    <span class="credential-id">
+                      ID: {{ credential.id.substring(0, 20) }}...
+                    </span>
+                    <span class="created">
+                      Created: {{ credential.createdAt.toLocaleString() }}
+                    </span>
+                  </div>
+                  <button
+                    mat-button
+                    color="warn"
+                    (click)="store.removeCredential(credential.id)"
+                  >
+                    <mat-icon>delete</mat-icon>
+                    Remove
+                  </button>
+                </div>
+              </mat-card-content>
+            </mat-card>
+            }
+
+            <div class="actions">
+              <button
+                mat-button
+                color="warn"
+                (click)="store.clearAllCredentials()"
+              >
+                <mat-icon>clear_all</mat-icon>
+                Clear All Credentials
+              </button>
+            </div>
+            }
+          </mat-card-content>
+        </mat-card>
+      </div>
+    </mat-tab>
+
+    <mat-tab label="Direct Options">
+      <div class="tab-content">
+        <app-direct-options />
+      </div>
+    </mat-tab>
+  </mat-tab-group>
+</div>

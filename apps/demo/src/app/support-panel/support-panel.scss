@@ -1,0 +1,39 @@
+:host {
+  display: block;
+}
+
+/* Support Card */
+.support-card {
+  margin-bottom: 20px;
+}
+
+.support-card mat-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.support-card mat-card-title mat-icon {
+  font-size: 28px;
+  width: 28px;
+  height: 28px;
+}
+
+.support-info {
+  padding: 8px 0;
+}
+
+.support-chips {
+  margin: 12px 0;
+}
+
+/* Fix chip alignment */
+mat-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+}
+
+mat-chip .mat-icon {
+  margin: 0 4px 0 0 !important;
+  vertical-align: middle !important;
+}

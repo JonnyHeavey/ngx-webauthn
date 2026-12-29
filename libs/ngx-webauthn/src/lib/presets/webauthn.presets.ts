@@ -6,14 +6,20 @@
  */
 
 /**
+ * The default public key credential algorithms, in order of preference.
+ * This is the one definition of the library's default algorithm list.
+ */
+export const DEFAULT_PUB_KEY_CRED_PARAMS = [
+  { type: 'public-key', alg: -7 }, // ES256 (ECDSA w/ SHA-256)
+  { type: 'public-key', alg: -257 }, // RS256 (RSASSA-PKCS1-v1_5 w/ SHA-256)
+] as const satisfies readonly PublicKeyCredentialParameters[];
+
+/**
  * A shared configuration for common, strong, and widely-supported
  * public key credential algorithms.
  */
 export const COMMON_PUB_KEY_CRED_PARAMS = {
-  pubKeyCredParams: [
-    { type: 'public-key', alg: -7 }, // ES256 (ECDSA w/ SHA-256)
-    { type: 'public-key', alg: -257 }, // RS256 (RSASSA-PKCS1-v1_5 w/ SHA-256)
-  ],
+  pubKeyCredParams: DEFAULT_PUB_KEY_CRED_PARAMS,
 } as const;
 
 /**
@@ -58,16 +64,16 @@ export const EXTERNAL_SECURITY_KEY_PRESET = {
 } as const;
 
 /**
- * Preset for high-security, non-synced, platform authenticator credentials.
- *
- * Best for: High-security scenarios where credentials must stay on a single
- * device and user verification is mandatory using built-in platform authenticators.
+ * Preset for a credential on the device's built-in (platform) authenticator,
+ * with user verification requested.
  *
  * Features:
- * - Requires platform authenticators (built-in biometrics/PIN)
+ * - Selects the platform authenticator (built-in biometrics/PIN)
  * - Requires resident keys for discoverability
- * - Requires user verification (biometric/PIN)
- * - Credentials bound to specific device (no syncing)
+ * - Sets user verification to `required`, which is a request; check the UV
+ *   flag on the server
+ * - The platform authenticator may sync the credential; the preset cannot
+ *   prevent it
  */
 export const PLATFORM_AUTHENTICATOR_PRESET = {
   ...COMMON_PUB_KEY_CRED_PARAMS,

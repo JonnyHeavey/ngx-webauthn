@@ -1,0 +1,9 @@
+<mat-expansion-panel class="result-panel">
+  <mat-expansion-panel-header>
+    <mat-panel-title>
+      <mat-icon>data_object</mat-icon>
+      {{ title() }}
+    </mat-panel-title>
+  </mat-expansion-panel-header>
+  <pre class="result-content"><code>{{ value() | json }}</code></pre>
+</mat-expansion-panel>

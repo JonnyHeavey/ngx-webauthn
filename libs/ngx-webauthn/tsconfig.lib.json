@@ -10,6 +10,7 @@
   "exclude": [
     "src/**/*.spec.ts",
     "src/test-setup.ts",
+    "src/testing/**/*.ts",
     "jest.config.ts",
     "src/**/*.test.ts"
   ],

@@ -1,0 +1,11 @@
+.localhost-notice {
+  // Keeps a 10px gutter where the screen is narrower than the card.
+  width: calc(100% - 20px);
+  max-width: 600px;
+  margin: 40px auto;
+  padding: 16px;
+
+  h1 {
+    margin: 0;
+  }
+}

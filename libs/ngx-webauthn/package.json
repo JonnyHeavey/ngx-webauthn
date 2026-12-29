@@ -1,9 +1,30 @@
 {
   "name": "ngx-webauthn",
   "version": "1.0.0",
+  "description": "Angular service for WebAuthn passkey registration and authentication, built on the browser's own option and response types.",
+  "license": "MIT",
+  "author": "Jonny Heavey",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JonnyHeavey/ngx-webauthn.git"
+  },
+  "homepage": "https://jonnyheavey.github.io/ngx-webauthn/",
+  "bugs": {
+    "url": "https://github.com/JonnyHeavey/ngx-webauthn/issues"
+  },
+  "keywords": [
+    "angular",
+    "webauthn",
+    "passkey",
+    "passkeys",
+    "fido2",
+    "authentication",
+    "passwordless",
+    "rxjs"
+  ],
   "peerDependencies": {
-    "@angular/core": "^21.0.0 || ^22.0.0",
-    "@angular/common": "^21.0.0 || ^22.0.0",
+    "@angular/core": "^22.0.0",
+    "@angular/common": "^22.0.0",
     "rxjs": "^7.8.1"
   },
   "sideEffects": false

@@ -1,0 +1,44 @@
+:host {
+  display: block;
+}
+
+.registration-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 20px;
+  margin-bottom: 20px;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.actions button {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  line-height: normal !important;
+}
+
+.actions button .mat-icon {
+  margin: 0 !important;
+  vertical-align: middle !important;
+}
+
+/* Spinner */
+mat-spinner {
+  margin-right: 8px !important;
+  vertical-align: middle !important;
+  display: inline-flex !important;
+  align-items: center !important;
+}
+
+@media (max-width: 768px) {
+  .registration-form {
+    gap: 12px;
+  }
+}

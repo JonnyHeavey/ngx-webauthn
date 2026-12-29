@@ -1,13 +1,15 @@
-import { Component } from '@angular/core';
-import { RouterModule } from '@angular/router';
-import { WebAuthnDemoComponent } from './webauthn-demo/webauthn-demo.component';
+import { Component, inject } from '@angular/core';
+import { MatCardModule } from '@angular/material/card';
+import { DemoShell } from './demo-shell/demo-shell';
+import { localhostUrlFor, PAGE_URL } from './page-url';
 
 @Component({
-  imports: [WebAuthnDemoComponent, RouterModule],
+  imports: [DemoShell, MatCardModule],
   selector: 'app-root',
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
 export class App {
-  protected title = 'WebAuthn Demo';
+  /** Set where the demo is replaced by a link to itself on `localhost`. */
+  protected readonly localhostUrl = localhostUrlFor(inject(PAGE_URL));
 }
