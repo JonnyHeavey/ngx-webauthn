@@ -18,7 +18,6 @@
     "@angular/material": "22.3.3",
     "@angular/platform-browser": "22.3.3",
     "@angular/platform-browser-dynamic": "22.3.3",
-    "@angular/router": "22.3.3",
     "rxjs": "~7.8.0"
   },
   "devDependencies": {
