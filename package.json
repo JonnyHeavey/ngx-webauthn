@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "license": "MIT",
   "scripts": {
-    "release": "nx release --projects=ngx-webauthn --skip-publish && nx run ngx-webauthn:build && nx release publish --projects=ngx-webauthn",
+    "release:dry-run": "nx release --projects=ngx-webauthn --skip-publish --dry-run && nx run ngx-webauthn:build && nx release publish --projects=ngx-webauthn --dry-run",
     "backend:start": "nx serve webauthn-backend",
     "backend:dev": "nodemon --watch apps/webauthn-backend/src --ext ts --exec \"nx serve webauthn-backend\""
   },
