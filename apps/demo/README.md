@@ -4,13 +4,30 @@ An Angular Material app that calls the `ngx-webauthn` library. It runs in two mo
 
 ## Modes
 
-**Local simulation** is the default, and the only mode on a host other than `localhost`, such as GitHub Pages. On the loopback IP addresses `127.0.0.1` and `[::1]` the demo offers no mode (see [Run it](#run-it)). The browser makes the challenge and calls the authenticator, and nothing checks the response. The demo shows no "verified" state in this mode. A real app must not do this: its server must make each challenge, accept it once and verify the response (WebAuthn Level 3, section 13.4.3).
+**Local simulation** is the default, and the only mode on a host other than `localhost`, such as GitHub Pages. The browser makes the challenge and calls the authenticator, and nothing checks the response. The demo shows no "verified" state in this mode. A real app must not do this: its server must make each challenge, accept it once and verify the response (WebAuthn Level 3, section 13.4.3). On the loopback IP addresses `127.0.0.1` and `[::1]` the demo offers no mode (see [Run it](#run-it)).
 
 **Backend mode** is offered on `localhost`. The demo asks the demo backend (`apps/webauthn-backend`, at `http://localhost:3001`) for the options, runs the ceremony, and posts the response back. The demo shows success, and the username the backend names on sign-in, only after the backend verifies the response: the challenge, origin, relying party id and user verification, and on sign-in the signature. The backend requires user verification, so backend mode needs an authenticator that can verify you, with a PIN or biometric for example. A rejection shows the backend's reason and no success message. The backend keeps its credentials in memory, so a restart clears them.
 
 In backend mode a username holds one passkey: registering a username that already has one is refused, and the demo says to sign in with it or pick another username. A real app adds further passkeys only from an authenticated session, which this demo does not have.
 
-The browser creates a passkey before the backend verifies it, so a registration in local simulation or on the Direct Options tab, a rejected registration, a backend registration cut short by a mode switch, or a backend restart leaves a passkey on the authenticator that the backend does not know. The browser may still offer it for sign-in, and the backend then rejects it as an unknown credential. A stored credential's Authenticate button names that credential when it asks for the sign-in options, so there the backend refuses the options, before the browser is asked for a passkey. In both cases the demo gives likely causes and suggests registering in backend mode under a username that has no passkey there, and removing the old passkey in the browser's or system's passkey manager. Where the browser has the WebAuthn Signal API, the demo also calls `PublicKeyCredential.signalUnknownCredential` with the relying party id from `app.config.ts` and the credential id, after a rejected registration and after either unknown-credential refusal, so that the browser can remove that passkey. It does not signal a credential in its stored list unless the list records that the backend verified its registration, so a passkey registered in local simulation or on the Direct Options tab, or stored before the list recorded this, is explained and left in place. A credential that is not in the list is signalled, and that includes one you removed from the list on the Manage Credentials tab, and one the demo could not save, once the page has been reloaded. Where the browser does not have the API, or refuses the signal, the demo does nothing more.
+The browser creates a passkey before the backend verifies it, so the authenticator can hold a passkey that the backend does not know. The causes are:
+
+- A registration in local simulation or on the Direct Options tab.
+- A rejected registration.
+- A backend registration cut short by a mode switch.
+- A backend restart.
+
+The browser may still offer such a passkey for sign-in, and the backend then rejects it as an unknown credential. A stored credential's Authenticate button names that credential when it asks for the sign-in options. There the backend refuses the options, before the browser is asked for a passkey. In both cases the demo gives likely causes. It suggests that you register in backend mode under a username that has no passkey there. It also suggests that you remove the old passkey in the browser's or system's passkey manager.
+
+Where the browser has the WebAuthn Signal API, the demo also calls `PublicKeyCredential.signalUnknownCredential`, so that the browser can remove the unknown passkey. The call follows a rejected registration or either unknown-credential refusal. It passes the relying party id from `app.config.ts` and the credential id. Whether the demo signals a passkey depends on its stored list:
+
+| The passkey in the stored list                                                                               | Signalled |
+| ------------------------------------------------------------------------------------------------------------ | --------- |
+| Recorded as verified by the backend                                                                          | Yes       |
+| Registered in local simulation or on the Direct Options tab, or stored with no record                        | No        |
+| Not in the list, for example removed on the Manage Credentials tab, or not saved and the page since reloaded | Yes       |
+
+A passkey that is not signalled is explained and left in place. Where the browser does not have the API, or refuses the signal, the demo does nothing more.
 
 If the browser refuses the write to `localStorage` (a full quota, for example) after a passkey is created, the demo says that the passkey could not be saved to the list. The open tab still lists it until a reload.
 
@@ -48,7 +65,7 @@ Switching mode clears the shown results, dismisses an open message, and drops an
 ## Requirements
 
 - A browser with WebAuthn.
-- A secure context: HTTPS on a domain name (not an IP address), or `localhost`.
+- A secure context (HTTPS, or `localhost`), at a domain name and not an IP address.
 - An authenticator, built in or external.
 
 ## Development
