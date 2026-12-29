@@ -67,6 +67,14 @@ describe('App', () => {
       );
     });
 
+    it('titles the notice with a top-level heading', async () => {
+      const element = await render(pageUrl);
+
+      expect(element.querySelector('h1')?.textContent?.trim()).toBe(
+        'Open this demo on localhost'
+      );
+    });
+
     it('offers no ceremony and no mode, and starts no request', async () => {
       const element = await render(pageUrl);
 
