@@ -44,7 +44,7 @@ The browser journey runs in its own CI job. It starts the demo on port 4200 and 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/). The type and scope decide where the change appears in the changelog.
 
 - Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci` and `style`.
-- Scopes: `ngx-webauthn`, `demo` and `backend`. A change to the workspace has no scope.
+- Scopes: `ngx-webauthn`, `demo`, `backend` and `release`. The `release` scope covers changes to the release tooling and the release commit Nx writes. Any other change to the workspace has no scope.
 - A commit that breaks the library's public API carries `!` after the type and scope, for example `feat(ngx-webauthn)!: remove the old preset names`, and a `BREAKING CHANGE:` footer that says what to change.
 
 ## Release
