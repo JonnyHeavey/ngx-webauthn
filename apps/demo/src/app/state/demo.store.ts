@@ -27,6 +27,12 @@ const HEALTH_CHECK_INTERVAL_MS = 30000;
  */
 const UNKNOWN_CREDENTIAL = 'Unknown credential';
 /**
+ * The reason the backend's authenticate/options route gives, with status 404,
+ * when it holds no credential with the `credentialId` the request names
+ * (`apps/webauthn-backend/src/routes.ts`).
+ */
+const UNKNOWN_CREDENTIAL_ID = 'Unknown credentialId';
+/**
  * The reason the backend's register routes give, with status 409, for a
  * username that already has a passkey (`apps/webauthn-backend/src/routes.ts`).
  */
@@ -433,6 +439,19 @@ export class DemoStore {
     });
   }
 
+  /**
+   * Shows why a sign-in failed before a response could be verified. A backend
+   * that does not know the named credential refuses the options; that gets the
+   * same outcome as an unknown credential at verification.
+   */
+  handleSignInError(error: unknown, credentialId?: string): void {
+    if (credentialId !== undefined && isUnknownCredentialId(error)) {
+      this.showAuthenticationRejection(credentialId, UNKNOWN_CREDENTIAL);
+      return;
+    }
+    this.handleError('Authentication failed', error);
+  }
+
   private showUsernameTaken(): void {
     this.snackBar.open(USERNAME_TAKEN_MESSAGE, 'Close', {
       duration: 7000,
@@ -478,8 +497,8 @@ export class DemoStore {
 
   /**
    * Shows the backend's rejection of a sign-in. An unknown credential also gets
-   * an explanation and is passed to `signalUnknownCredential`, because the
-   * browser offered a passkey that this backend cannot use.
+   * an explanation and is passed to `signalUnknownCredential`, because this
+   * backend cannot use that passkey.
    */
   private showAuthenticationRejection(
     credentialId: string,
@@ -556,6 +575,19 @@ export class DemoStore {
     this.storedCredentials.set(credentials);
     localStorage.setItem(CREDENTIALS_KEY, JSON.stringify(credentials));
   }
+}
+
+/**
+ * The status alone does not say this: a wrong path or another server on the
+ * port answers 404 too. The library keeps the HTTP error as the `cause`.
+ */
+function isUnknownCredentialId(error: unknown): boolean {
+  if (!(error instanceof RemoteEndpointError) || error.context.status !== 404) {
+    return false;
+  }
+  const body = (error.cause as { error?: { error?: unknown } } | undefined)
+    ?.error;
+  return body?.error === UNKNOWN_CREDENTIAL_ID;
 }
 
 function bytesToBase64Url(bytes: Uint8Array): string {

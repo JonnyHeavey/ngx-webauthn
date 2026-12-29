@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
@@ -32,7 +33,10 @@ describe('AuthenticatePanel', () => {
   let backend: { health: jest.Mock; verifyAuthentication: jest.Mock };
   let snackBar: { open: jest.Mock; dismiss: jest.Mock };
 
-  async function render(conditional = false) {
+  async function render(
+    conditional = false,
+    registeredIn?: 'local' | 'backend'
+  ) {
     localStorage.setItem(
       'webauthn-demo-credentials',
       JSON.stringify([
@@ -41,6 +45,7 @@ describe('AuthenticatePanel', () => {
           name: 'alice',
           displayName: 'Alice',
           createdAt: '2026-01-02T03:04:05.000Z',
+          registeredIn,
         },
       ])
     );
@@ -130,6 +135,128 @@ describe('AuthenticatePanel', () => {
     expect(service.authenticateRemote.mock.calls[0][0]).toEqual(
       expect.objectContaining({ credentialId: 'cred-1' })
     );
+  });
+
+  describe("when the backend refuses the options for a card's credential", () => {
+    let signalUnknownCredential: jest.Mock;
+
+    function refusal(status: number, body: unknown): RemoteEndpointError {
+      return new RemoteEndpointError(
+        'authentication request failed',
+        {
+          url: 'http://localhost:3001/api/webauthn/authenticate/options',
+          method: 'POST',
+          operation: 'authentication',
+          status,
+        },
+        new HttpErrorResponse({ status, error: body })
+      );
+    }
+
+    const unknownId = () => refusal(404, { error: 'Unknown credentialId' });
+
+    async function clickCard(registeredIn: 'local' | 'backend') {
+      const view = await render(false, registeredIn);
+      view.store.toggleMode();
+      await settle(view.fixture);
+      view.element
+        .querySelector<HTMLButtonElement>('.credential-card button')
+        ?.click();
+      await settle(view.fixture);
+      return view;
+    }
+
+    function expectExplanation(): void {
+      expect(snackBar.open).toHaveBeenCalledTimes(1);
+      expect(snackBar.open).toHaveBeenCalledWith(
+        expect.stringMatching(
+          /^Authentication rejected by the backend: Unknown credential\. This passkey is on your authenticator, but this backend has no record of it\./
+        ),
+        'Close',
+        { duration: 15000, panelClass: ['error-snackbar'] }
+      );
+    }
+
+    beforeEach(() => {
+      signalUnknownCredential = jest.fn().mockResolvedValue(undefined);
+      Object.defineProperty(globalThis, 'PublicKeyCredential', {
+        value: { signalUnknownCredential },
+        configurable: true,
+      });
+    });
+
+    afterEach(() => {
+      delete (globalThis as { PublicKeyCredential?: unknown })
+        .PublicKeyCredential;
+    });
+
+    it('explains an unknown credential recorded as local, and does not signal it', async () => {
+      service.authenticateRemote.mockReturnValue(throwError(unknownId));
+
+      const { element } = await clickCard('local');
+
+      expectExplanation();
+      expect(signalUnknownCredential).not.toHaveBeenCalled();
+      expect(element.textContent).not.toContain('Authenticating...');
+    });
+
+    it('explains an unknown credential recorded as backend, and signals it', async () => {
+      service.authenticateRemote.mockReturnValue(throwError(unknownId));
+
+      await clickCard('backend');
+
+      expectExplanation();
+      expect(signalUnknownCredential).toHaveBeenCalledWith({
+        rpId: 'localhost',
+        credentialId: 'cred-1',
+      });
+    });
+
+    it.each([
+      [
+        'another error status',
+        500,
+        { error: 'Internal server error' },
+        'Backend error: Remote endpoint error: authentication request failed (HTTP 500)',
+      ],
+      [
+        'a 404 that does not name the credential as unknown',
+        404,
+        '<pre>Cannot POST /api/webauthn/authenticate/options</pre>',
+        'Backend error: Remote endpoint error: authentication request failed (HTTP 404)',
+      ],
+    ])(
+      'keeps the general message for %s, and signals nothing',
+      async (_case, status, body, message) => {
+        service.authenticateRemote.mockReturnValue(
+          throwError(() => refusal(status, body))
+        );
+
+        await clickCard('backend');
+
+        expect(snackBar.open).toHaveBeenCalledTimes(1);
+        expect(snackBar.open).toHaveBeenCalledWith(
+          message,
+          'Close',
+          expect.anything()
+        );
+        expect(signalUnknownCredential).not.toHaveBeenCalled();
+      }
+    );
+
+    it('shows and signals nothing when the refusal arrives after the mode switched', async () => {
+      const options = new Subject<AuthenticationResponseJSON>();
+      service.authenticateRemote.mockReturnValue(options);
+      const { fixture, store } = await clickCard('backend');
+
+      store.toggleMode();
+      options.error(unknownId());
+      await settle(fixture);
+
+      expect(snackBar.open).not.toHaveBeenCalled();
+      expect(signalUnknownCredential).not.toHaveBeenCalled();
+      expect(store.isAuthenticating()).toBe(false);
+    });
   });
 
   it('in backend mode shows the rejection and no result or success message when the backend rejects', async () => {

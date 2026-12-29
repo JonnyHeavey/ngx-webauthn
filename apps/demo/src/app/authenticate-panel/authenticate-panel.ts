@@ -183,7 +183,7 @@ export class AuthenticatePanel {
         },
         error: (error) => {
           if (this.store.isModeSession(session)) {
-            this.store.handleError('Authentication failed', error);
+            this.store.handleSignInError(error, credentialId);
           }
           this.store.isAuthenticating.set(false);
         },

@@ -26,6 +26,8 @@ const REJECTED_CHALLENGE = 'Unknown, expired or already used challenge';
 /** The demo matches this exact reply: apps/demo/src/app/state/demo.store.ts */
 const USERNAME_TAKEN =
   'This username already has a passkey. Sign in with it, or register under another username.';
+/** The demo matches this exact reply too. */
+const UNKNOWN_CREDENTIAL_ID = 'Unknown credentialId';
 
 export class HttpError extends Error {
   constructor(readonly status: number, message: string) {
@@ -120,7 +122,7 @@ export function createRoutes(deps: RouteDeps): Router {
         // A named credential wins over any username in the body.
         const found = credentials.findCredential(credentialId);
         if (!found) {
-          throw new HttpError(404, 'Unknown credentialId');
+          throw new HttpError(404, UNKNOWN_CREDENTIAL_ID);
         }
         allowed = [found.credential];
       }
