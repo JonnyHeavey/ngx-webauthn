@@ -92,7 +92,9 @@ describe('RegisterPanel', () => {
       'Registration verified by the backend for bob'
     );
     expect(store.verifiedRegistration()).toEqual({ username: 'bob' });
-    expect(store.storedCredentials().map((c) => c.id)).toEqual(['cred-1']);
+    expect(store.storedCredentials()).toMatchObject([
+      { id: 'cred-1', registeredIn: 'backend' },
+    ]);
     expect(successShown()).toBe(true);
   });
 
@@ -176,7 +178,9 @@ describe('RegisterPanel', () => {
     expect(store.verifiedRegistration()).toBeNull();
     expect(backend.verifyRegistration).not.toHaveBeenCalled();
     expect(service.registerRemote).not.toHaveBeenCalled();
-    expect(store.storedCredentials().map((c) => c.id)).toEqual(['cred-1']);
+    expect(store.storedCredentials()).toMatchObject([
+      { id: 'cred-1', registeredIn: 'local' },
+    ]);
   });
 
   describe('a result that arrives after the mode switched', () => {

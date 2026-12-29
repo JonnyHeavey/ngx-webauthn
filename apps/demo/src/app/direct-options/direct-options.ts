@@ -85,10 +85,11 @@ export class DirectOptions {
 
     this.webAuthnService.register(customOptions).subscribe({
       next: (result) => {
-        this.store.saveCredential(result, {
-          name: username,
-          displayName,
-        });
+        this.store.saveCredential(
+          result,
+          { name: username, displayName },
+          'local'
+        );
         // A mode switch drops the outcome of every ceremony still running.
         if (this.store.isModeSession(session)) {
           this.store.lastRegistrationResult.set(result);

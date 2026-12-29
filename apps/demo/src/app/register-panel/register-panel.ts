@@ -87,10 +87,11 @@ export class RegisterPanel {
 
     this.webAuthnService.register(options).subscribe({
       next: (result) => {
-        this.store.saveCredential(result, {
-          name: form.username,
-          displayName: form.displayName,
-        });
+        this.store.saveCredential(
+          result,
+          { name: form.username, displayName: form.displayName },
+          'local'
+        );
         // An outcome shown after a mode switch would mislabel it.
         if (this.store.isModeSession(session)) {
           this.store.lastRegistrationResult.set(result);
@@ -154,7 +155,7 @@ export class RegisterPanel {
       result,
       names.name,
       session,
-      () => this.store.saveCredential(result, names)
+      () => this.store.saveCredential(result, names, 'backend')
     );
     if (verified) {
       this.store.lastRegistrationResult.set(result);

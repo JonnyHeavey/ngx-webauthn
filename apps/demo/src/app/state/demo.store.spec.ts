@@ -925,6 +925,113 @@ describe('DemoStore', () => {
       expect(signalUnknownCredential).not.toHaveBeenCalled();
     });
 
+    describe('by where the stored list says the credential was registered', () => {
+      const entry = {
+        id: 'cred-1',
+        name: 'alice',
+        displayName: 'Alice',
+        createdAt: '2026-01-02T03:04:05.000Z',
+      };
+
+      function store(entries: object[]): void {
+        localStorage.setItem(CREDENTIALS_KEY, JSON.stringify(entries));
+      }
+
+      async function signInUnknown(demoStore = createStore()): Promise<void> {
+        backend.verifyAuthentication.mockResolvedValue({
+          verified: false,
+          error: 'Unknown credential',
+        });
+        await demoStore.verifyAuthentication(authentication);
+        await settle();
+      }
+
+      function expectExplanation(): void {
+        expect(snackBar.open).toHaveBeenCalledWith(
+          expect.stringContaining(
+            'This passkey is on your authenticator, but this backend has no record of it.'
+          ),
+          'Close',
+          expect.anything()
+        );
+      }
+
+      it.each([
+        ['recorded as local', [{ ...entry, registeredIn: 'local' }]],
+        ['stored before the demo recorded this', [entry]],
+        [
+          'recorded with a value the demo does not know',
+          [{ ...entry, registeredIn: 'elsewhere' }],
+        ],
+        [
+          'listed twice, once as local',
+          [
+            { ...entry, registeredIn: 'backend' },
+            { ...entry, registeredIn: 'local' },
+          ],
+        ],
+      ])(
+        'explains but does not signal a credential %s',
+        async (_case, entries) => {
+          store(entries);
+
+          await signInUnknown();
+
+          expect(signalUnknownCredential).not.toHaveBeenCalled();
+          expectExplanation();
+        }
+      );
+
+      it.each([
+        ['recorded as backend', [{ ...entry, registeredIn: 'backend' }]],
+        [
+          'not in the list, whatever the other entries say',
+          [{ ...entry, id: 'other', registeredIn: 'local' }],
+        ],
+      ])('explains and signals a credential %s', async (_case, entries) => {
+        store(entries);
+
+        await signInUnknown();
+
+        expect(signalUnknownCredential).toHaveBeenCalledWith({
+          rpId: 'rp.example.com',
+          credentialId: 'cred-1',
+        });
+        expectExplanation();
+      });
+
+      it('does not signal a local credential that another tab stored after this one loaded', async () => {
+        const demoStore = createStore();
+        store([{ ...entry, registeredIn: 'local' }]);
+
+        await signInUnknown(demoStore);
+
+        expect(signalUnknownCredential).not.toHaveBeenCalled();
+      });
+
+      it('does not signal a local credential that could not be written to local storage', async () => {
+        const demoStore = createStore();
+        jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+          throw new DOMException('quota', 'QuotaExceededError');
+        });
+        expect(() =>
+          demoStore.saveCredential(registration, names, 'local')
+        ).toThrow();
+
+        await signInUnknown(demoStore);
+
+        expect(signalUnknownCredential).not.toHaveBeenCalled();
+      });
+
+      it('holds for any caller of the store function', async () => {
+        store([{ ...entry, registeredIn: 'local' }]);
+
+        await createStore().signalUnknownCredential('cred-1');
+
+        expect(signalUnknownCredential).not.toHaveBeenCalled();
+      });
+    });
+
     it.each([
       ['has no PublicKeyCredential', undefined],
       ['has no Signal API', {}],
@@ -1072,10 +1179,14 @@ describe('DemoStore', () => {
       store.registrationForm.username = 'preset-form';
       store.registrationForm.displayName = 'Preset Form';
 
-      store.saveCredential(registrationResponse('cred-2', ['nfc']), {
-        name: 'bob',
-        displayName: 'Bob B',
-      });
+      store.saveCredential(
+        registrationResponse('cred-2', ['nfc']),
+        {
+          name: 'bob',
+          displayName: 'Bob B',
+        },
+        'backend'
+      );
 
       expect(store.storedCredentials()).toHaveLength(1);
       expect(store.storedCredentials()[0]).toMatchObject({
@@ -1083,16 +1194,17 @@ describe('DemoStore', () => {
         name: 'bob',
         displayName: 'Bob B',
         transports: ['nfc'],
+        registeredIn: 'backend',
       });
       const saved = JSON.parse(localStorage.getItem(CREDENTIALS_KEY) ?? '[]');
-      expect(saved.map((c: StoredCredential) => c.id)).toEqual(['cred-2']);
+      expect(saved).toMatchObject([{ id: 'cred-2', registeredIn: 'backend' }]);
     });
 
     it('keeps earlier credentials when it adds one', () => {
       const store = createStore();
 
-      store.saveCredential(registrationResponse('first'), names);
-      store.saveCredential(registrationResponse('second'), names);
+      store.saveCredential(registrationResponse('first'), names, 'local');
+      store.saveCredential(registrationResponse('second'), names, 'local');
 
       expect(store.storedCredentials().map((c) => c.id)).toEqual([
         'first',
@@ -1102,8 +1214,8 @@ describe('DemoStore', () => {
 
     it('removes one credential and persists the rest', () => {
       const store = createStore();
-      store.saveCredential(registrationResponse('first'), names);
-      store.saveCredential(registrationResponse('second'), names);
+      store.saveCredential(registrationResponse('first'), names, 'local');
+      store.saveCredential(registrationResponse('second'), names, 'local');
 
       store.removeCredential('first');
 
@@ -1121,7 +1233,7 @@ describe('DemoStore', () => {
 
     it('leaves the list as it is when it removes an unknown id', () => {
       const store = createStore();
-      store.saveCredential(registrationResponse('first'), names);
+      store.saveCredential(registrationResponse('first'), names, 'local');
 
       store.removeCredential('missing');
 
@@ -1130,8 +1242,8 @@ describe('DemoStore', () => {
 
     it('clears every credential and the stored copy', () => {
       const store = createStore();
-      store.saveCredential(registrationResponse('first'), names);
-      store.saveCredential(registrationResponse('second'), names);
+      store.saveCredential(registrationResponse('first'), names, 'local');
+      store.saveCredential(registrationResponse('second'), names, 'local');
 
       store.clearAllCredentials();
 

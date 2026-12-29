@@ -73,6 +73,12 @@ export interface StoredCredential {
   displayName: string;
   createdAt: Date;
   transports?: string[];
+  /**
+   * The flow that registered it: `backend` only when the backend verified the
+   * registration, `local` for Local simulation and Direct Options. Entries
+   * stored before the demo recorded this have no value.
+   */
+  registeredIn?: DemoMode;
 }
 
 /** What every feature component of the demo shares. */
@@ -332,10 +338,14 @@ export class DemoStore {
     }
   }
 
-  /** Stores a credential under the names the caller registered it with. */
+  /**
+   * Stores a credential under the names the caller registered it with, and
+   * with the flow that registered it.
+   */
   saveCredential(
     result: RegistrationResponseJSON,
-    names: { name: string; displayName: string }
+    names: { name: string; displayName: string },
+    registeredIn: DemoMode
   ): void {
     const credential: StoredCredential = {
       id: result.id,
@@ -343,6 +353,7 @@ export class DemoStore {
       displayName: names.displayName,
       createdAt: new Date(),
       transports: result.response.transports,
+      registeredIn,
     };
 
     this.persistCredentials([...this.storedCredentials(), credential]);
@@ -430,9 +441,45 @@ export class DemoStore {
   }
 
   /**
+   * Tells the browser that the backend does not know this credential, so that
+   * the browser can remove the passkey and stop offering it. Every such signal
+   * goes through here, because removing a passkey cannot be undone: nothing is
+   * sent for a stored credential unless it is recorded as registered with the
+   * backend. A credential that is not stored is signalled. Where the browser
+   * has no Signal API this does nothing. A refusal is not the visitor's
+   * concern, so it only goes to the console.
+   */
+  async signalUnknownCredential(credentialId: string): Promise<void> {
+    if (this.mayBeRegisteredWithoutBackend(credentialId)) {
+      return;
+    }
+    const api = (globalThis as { PublicKeyCredential?: SignalApi })
+      .PublicKeyCredential;
+    if (typeof api?.signalUnknownCredential !== 'function') {
+      return;
+    }
+    try {
+      await api.signalUnknownCredential({ rpId: this.rpId, credentialId });
+    } catch (error) {
+      console.warn('The browser refused the unknown-credential signal', error);
+    }
+  }
+
+  /**
+   * Looks in local storage as well as in this tab's list: another tab may have
+   * stored the credential since this one loaded, and this tab's list may hold
+   * one that could not be written.
+   */
+  private mayBeRegisteredWithoutBackend(credentialId: string): boolean {
+    return [...this.storedCredentials(), ...this.readStoredCredentials()].some(
+      (cred) => cred.id === credentialId && cred.registeredIn !== 'backend'
+    );
+  }
+
+  /**
    * Shows the backend's rejection of a sign-in. An unknown credential also gets
-   * an explanation and is signalled to the browser, because the browser offered
-   * a passkey that this backend cannot use.
+   * an explanation and is passed to `signalUnknownCredential`, because the
+   * browser offered a passkey that this backend cannot use.
    */
   private showAuthenticationRejection(
     credentialId: string,
@@ -448,25 +495,6 @@ export class DemoStore {
       `${reason}. ${UNKNOWN_CREDENTIAL_HELP}`,
       UNKNOWN_CREDENTIAL_DURATION_MS
     );
-  }
-
-  /**
-   * Tells the browser that the backend does not know this credential, so that
-   * the browser can remove the passkey and stop offering it. Where the browser
-   * has no Signal API this does nothing. A refusal is not the visitor's
-   * concern, so it only goes to the console.
-   */
-  private async signalUnknownCredential(credentialId: string): Promise<void> {
-    const api = (globalThis as { PublicKeyCredential?: SignalApi })
-      .PublicKeyCredential;
-    if (typeof api?.signalUnknownCredential !== 'function') {
-      return;
-    }
-    try {
-      await api.signalUnknownCredential({ rpId: this.rpId, credentialId });
-    } catch (error) {
-      console.warn('The browser refused the unknown-credential signal', error);
-    }
   }
 
   /**
@@ -503,18 +531,24 @@ export class DemoStore {
   }
 
   private loadStoredCredentials(): void {
-    const stored = localStorage.getItem(CREDENTIALS_KEY);
-    if (stored) {
-      try {
-        const credentials = (
-          JSON.parse(stored) as (Omit<StoredCredential, 'createdAt'> & {
-            createdAt: string;
-          })[]
-        ).map((cred) => ({ ...cred, createdAt: new Date(cred.createdAt) }));
-        this.storedCredentials.set(credentials);
-      } catch (error) {
-        console.error('Failed to load stored credentials:', error);
+    this.storedCredentials.set(this.readStoredCredentials());
+  }
+
+  /** The list in local storage; empty when there is none or it cannot be read. */
+  private readStoredCredentials(): StoredCredential[] {
+    try {
+      const stored = localStorage.getItem(CREDENTIALS_KEY);
+      if (!stored) {
+        return [];
       }
+      return (
+        JSON.parse(stored) as (Omit<StoredCredential, 'createdAt'> & {
+          createdAt: string;
+        })[]
+      ).map((cred) => ({ ...cred, createdAt: new Date(cred.createdAt) }));
+    } catch (error) {
+      console.error('Failed to load stored credentials:', error);
+      return [];
     }
   }
 

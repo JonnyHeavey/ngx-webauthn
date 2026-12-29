@@ -102,7 +102,8 @@ describe('DirectOptions', () => {
     const { fixture, store } = render();
     store.saveCredential(
       { ...response, id: 'AbC-_9' },
-      { name: 'direct-user', displayName: 'Direct User' }
+      { name: 'direct-user', displayName: 'Direct User' },
+      'local'
     );
     await settle(fixture);
 
@@ -126,11 +127,13 @@ describe('DirectOptions', () => {
     const { fixture, store } = render();
     store.saveCredential(
       { ...response, id: 'other-user-cred' },
-      { name: 'demo-user', displayName: 'Demo User' }
+      { name: 'demo-user', displayName: 'Demo User' },
+      'local'
     );
     store.saveCredential(
       { ...response, id: 'same-user-cred' },
-      { name: 'direct-user', displayName: 'Direct User' }
+      { name: 'direct-user', displayName: 'Direct User' },
+      'local'
     );
     await settle(fixture);
 
@@ -147,7 +150,8 @@ describe('DirectOptions', () => {
     const { fixture, store } = render();
     store.saveCredential(
       { ...response, id: 'other-user-cred' },
-      { name: 'demo-user', displayName: 'Demo User' }
+      { name: 'demo-user', displayName: 'Demo User' },
+      'local'
     );
     await settle(fixture);
 
@@ -168,6 +172,18 @@ describe('DirectOptions', () => {
 
     expect(store.storedCredentials()).toMatchObject([
       { id: 'new-cred', name: 'direct-user', displayName: 'Direct User' },
+    ]);
+  });
+
+  it('records its credential as local, in backend mode too', async () => {
+    const { fixture, store } = render();
+    store.toggleMode();
+    await settle(fixture);
+
+    press(fixture, 'Register with Direct Options');
+
+    expect(store.storedCredentials()).toMatchObject([
+      { id: 'new-cred', registeredIn: 'local' },
     ]);
   });
 
