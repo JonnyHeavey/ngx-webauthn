@@ -39,7 +39,6 @@ export function registrationOptions(
     username: string;
     displayName: string;
     userId: Uint8Array;
-    credentialIds: string[];
   }
 ) {
   return generateRegistrationOptions({
@@ -49,7 +48,6 @@ export function registrationOptions(
     userDisplayName: user.displayName,
     userID: user.userId as Uint8Array<ArrayBuffer>,
     attestationType: 'none',
-    excludeCredentials: user.credentialIds.map((id) => ({ id })),
     authenticatorSelection: {
       residentKey: 'preferred',
       userVerification: 'preferred',

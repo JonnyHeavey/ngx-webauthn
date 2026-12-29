@@ -26,6 +26,14 @@ const HEALTH_CHECK_INTERVAL_MS = 30000;
  * credential with the response's id (`apps/webauthn-backend/src/routes.ts`).
  */
 const UNKNOWN_CREDENTIAL = 'Unknown credential';
+/**
+ * The reason the backend's register routes give, with status 409, for a
+ * username that already has a passkey (`apps/webauthn-backend/src/routes.ts`).
+ */
+const USERNAME_TAKEN =
+  'This username already has a passkey. Sign in with it, or register under another username.';
+const USERNAME_TAKEN_MESSAGE =
+  'That username already has a passkey on the backend. Sign in with it, or pick another username.';
 /** Long enough to read the explanation; the message also has a Close button. */
 const UNKNOWN_CREDENTIAL_DURATION_MS = 15000;
 const UNKNOWN_CREDENTIAL_HELP =
@@ -277,7 +285,11 @@ export class DemoStore {
       if (!reply.verified) {
         // The browser created the passkey before the backend refused it.
         void this.signalUnknownCredential(response.id);
-        this.showRejection('Registration', reply.error);
+        if (reply.error === USERNAME_TAKEN) {
+          this.showUsernameTaken();
+        } else {
+          this.showRejection('Registration', reply.error);
+        }
         return false;
       }
       this.verifiedRegistration.set({ username });
@@ -372,6 +384,16 @@ export class DemoStore {
   handleError(message: string, error: unknown): void {
     console.error(message, error);
 
+    // The demo backend answers 409 to registration options for one reason.
+    if (
+      error instanceof RemoteEndpointError &&
+      error.context.operation === 'registration' &&
+      error.context.status === 409
+    ) {
+      this.showUsernameTaken();
+      return;
+    }
+
     let errorMessage = message;
     let duration = 5000;
     const detail = (error as { message?: string } | null)?.message;
@@ -396,6 +418,13 @@ export class DemoStore {
 
     this.snackBar.open(errorMessage, 'Close', {
       duration,
+      panelClass: ['error-snackbar'],
+    });
+  }
+
+  private showUsernameTaken(): void {
+    this.snackBar.open(USERNAME_TAKEN_MESSAGE, 'Close', {
+      duration: 7000,
       panelClass: ['error-snackbar'],
     });
   }

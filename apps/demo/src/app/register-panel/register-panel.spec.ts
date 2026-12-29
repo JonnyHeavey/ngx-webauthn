@@ -1,7 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { WEBAUTHN_CONFIG, WebAuthnService } from 'ngx-webauthn';
-import { of, Subject } from 'rxjs';
+import {
+  RemoteEndpointError,
+  WEBAUTHN_CONFIG,
+  WebAuthnService,
+} from 'ngx-webauthn';
+import { of, Subject, throwError } from 'rxjs';
 import { BackendClient } from '../state/backend-client';
 import { DemoStore } from '../state/demo.store';
 import { RegisterPanel } from './register-panel';
@@ -111,6 +115,33 @@ describe('RegisterPanel', () => {
       'Close',
       expect.anything()
     );
+  });
+
+  it('in backend mode shows a plain message when the backend refuses options for a username that has a passkey', async () => {
+    service.registerRemote.mockReturnValue(
+      throwError(
+        () =>
+          new RemoteEndpointError('registration request failed', {
+            url: 'http://localhost:3001/api/webauthn/register/options',
+            method: 'POST',
+            operation: 'registration',
+            status: 409,
+          })
+      )
+    );
+    const { click, store } = render();
+    store.toggleMode();
+
+    await click();
+
+    expect(snackBar.open).toHaveBeenCalledWith(
+      'That username already has a passkey on the backend. Sign in with it, or pick another username.',
+      'Close',
+      expect.anything()
+    );
+    expect(backend.verifyRegistration).not.toHaveBeenCalled();
+    expect(store.storedCredentials()).toEqual([]);
+    expect(store.isRegistering()).toBe(false);
   });
 
   it('in backend mode shows the pending state on the button until the verification ends', async () => {

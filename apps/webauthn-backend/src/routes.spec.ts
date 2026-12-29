@@ -91,6 +91,9 @@ describe('backend routes', () => {
     });
   }
 
+  const USERNAME_TAKEN =
+    'This username already has a passkey. Sign in with it, or register under another username.';
+
   it('answers GET /api/health', async () => {
     const res = await api.get('/api/health');
 
@@ -164,22 +167,23 @@ describe('backend routes', () => {
       expect(Buffer.from(options.user.id, 'base64url').length).toBe(32);
     });
 
-    it('differ for each user, and stay the same for one user', async () => {
+    it('differ for each user', async () => {
       const first = await registrationOptions('ada');
       await verifyRegistration(authenticator.create(first));
-      const again = await registrationOptions('ada');
       const other = await registrationOptions('grace');
 
-      expect(again.user.id).toBe(first.user.id);
       expect(other.user.id).not.toBe(first.user.id);
     });
 
-    it('exclude the credentials the user already holds', async () => {
+    it('are refused with 409 for a username that already has a passkey', async () => {
       await register('ada');
 
-      const options = await registrationOptions('ada');
+      const res = await api
+        .post(`${API}/register/options`)
+        .send({ username: 'ada', displayName: 'Mallory' });
 
-      expect(options.excludeCredentials).toHaveLength(1);
+      expect(res.status).toBe(409);
+      expect(res.body).toEqual({ error: USERNAME_TAKEN });
     });
 
     it('need a username', async () => {
@@ -356,7 +360,7 @@ describe('backend routes', () => {
     });
 
     it('challenge issued for registration', async () => {
-      const options = await registrationOptions('ada');
+      const options = await registrationOptions('grace');
       const response = authenticator.get({
         challenge: options.challenge,
         rpId: config.rpID,
@@ -464,6 +468,11 @@ describe('backend routes', () => {
         return verifyAuthentication(authenticator.get(res.body));
       }
 
+      function expectUsernameTaken(res: request.Response) {
+        expect(res.status).toBe(409);
+        expect(res.body).toEqual({ verified: false, error: USERNAME_TAKEN });
+      }
+
       it('the later completion is refused and stores no credential', async () => {
         const first = await registrationOptions('ada');
         const second = await registrationOptions('ada');
@@ -471,9 +480,8 @@ describe('backend routes', () => {
         const kept = authenticator.create(second);
         expect((await verifyRegistration(kept)).status).toBe(200);
 
-        expectRejected(
-          await verifyRegistration(authenticator.create(first)),
-          /new registration options/
+        expectUsernameTaken(
+          await verifyRegistration(authenticator.create(first))
         );
 
         expect(await credentialIdsOf('ada')).toEqual([kept.id]);
@@ -492,30 +500,23 @@ describe('backend routes', () => {
         const refused = results.filter((res) => res.status !== 200);
         expect(accepted).toHaveLength(1);
         expect(refused).toHaveLength(1);
-        expectRejected(refused[0], /new registration options/);
+        expectUsernameTaken(refused[0]);
         const keptId = results[0].status === 200 ? first.id : second.id;
         expect(await credentialIdsOf('ada')).toEqual([keptId]);
         const res = await signInWithCredential(keptId);
         expect(res.body).toEqual({ verified: true, username: 'ada' });
       });
 
-      it('fresh options carry the stored handle and their registration verifies', async () => {
+      it('the first completion stays the only passkey and still signs in', async () => {
         const first = await registrationOptions('ada');
         const second = await registrationOptions('ada');
         const kept = authenticator.create(second);
         await verifyRegistration(kept);
         await verifyRegistration(authenticator.create(first));
 
-        const fresh = await registrationOptions('ada');
-        const added = authenticator.create(fresh);
-
-        expect(fresh.user.id).toBe(second.user.id);
-        expect((await verifyRegistration(added)).status).toBe(200);
-        expect(await credentialIdsOf('ada')).toEqual([kept.id, added.id]);
-        for (const id of [kept.id, added.id]) {
-          const res = await signInWithCredential(id);
-          expect(res.body).toEqual({ verified: true, username: 'ada' });
-        }
+        expect(await credentialIdsOf('ada')).toEqual([kept.id]);
+        const res = await signInWithCredential(kept.id);
+        expect(res.body).toEqual({ verified: true, username: 'ada' });
       });
     });
 

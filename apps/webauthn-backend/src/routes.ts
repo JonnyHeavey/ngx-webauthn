@@ -5,7 +5,7 @@ import type {
 } from '@simplewebauthn/server';
 import { Router, type Request, type RequestHandler } from 'express';
 import { randomBytes } from 'node:crypto';
-import type { ChallengeRecord, ChallengeStore } from './challenge-store';
+import type { ChallengeStore } from './challenge-store';
 import type { BackendConfig } from './config';
 import type { CredentialStore } from './credential-store';
 import {
@@ -23,6 +23,9 @@ export interface RouteDeps {
 }
 
 const REJECTED_CHALLENGE = 'Unknown, expired or already used challenge';
+/** The demo matches this exact reply: apps/demo/src/app/state/demo.store.ts */
+const USERNAME_TAKEN =
+  'This username already has a passkey. Sign in with it, or register under another username.';
 
 export class HttpError extends Error {
   constructor(readonly status: number, message: string) {
@@ -34,16 +37,14 @@ export function createRoutes(deps: RouteDeps): Router {
   const router = Router();
   const { config, challenges, credentials } = deps;
 
-  /** Refuses a registration whose handle is not the one its username's account already holds. */
-  function requireAccountHandle(
-    record: Extract<ChallengeRecord, { kind: 'registration' }>
-  ) {
-    const account = credentials.findUser(record.username);
-    if (account && !Buffer.from(account.userId).equals(record.userId)) {
-      throw new HttpError(
-        400,
-        'This registration was started before the username had an account. Ask for new registration options.'
-      );
+  /**
+   * Refuses a registration for a username that already has a passkey. There is
+   * no session here, so anyone who knows the username could otherwise add their
+   * own passkey to the account and sign in as that user.
+   */
+  function requireFreeUsername(username: string) {
+    if (credentials.findUser(username)) {
+      throw new HttpError(409, USERNAME_TAKEN);
     }
   }
 
@@ -60,14 +61,13 @@ export function createRoutes(deps: RouteDeps): Router {
         typeof body['displayName'] === 'string' && body['displayName']
           ? body['displayName']
           : username;
-      const existing = credentials.findUser(username);
-      const userId = existing?.userId ?? randomBytes(32);
+      requireFreeUsername(username);
+      const userId = randomBytes(32);
 
       const options = await registrationOptions(config, {
         username,
         displayName,
         userId,
-        credentialIds: existing?.credentials.map((c) => c.id) ?? [],
       });
       challenges.issue(options.challenge, {
         kind: 'registration',
@@ -88,14 +88,14 @@ export function createRoutes(deps: RouteDeps): Router {
       if (!record) {
         throw new HttpError(400, REJECTED_CHALLENGE);
       }
-      requireAccountHandle(record);
+      requireFreeUsername(record.username);
       const result = await verifyRegistration(config, response, challenge);
       if (!result.verified) {
         throw new HttpError(400, 'Registration could not be verified');
       }
       // No await between this check and the write: another registration for
       // the username may have created the account while verification ran.
-      requireAccountHandle(record);
+      requireFreeUsername(record.username);
       credentials.addCredential(record, result.registrationInfo.credential);
       res.json({ verified: true });
     })
@@ -172,8 +172,9 @@ export function createRoutes(deps: RouteDeps): Router {
 
 /**
  * Express 4 does not catch rejected promises; this passes them to the error
- * handler. Whatever a verify route throws, including a malformed response
- * body, reaches the client as 400 `{ verified: false }`.
+ * handler. A verify route's `HttpError` keeps its status; anything else it
+ * throws, including a malformed response body, becomes a 400. Both reach the
+ * client as `{ verified: false }`.
  */
 function handler(
   fn: (req: Request, res: Parameters<RequestHandler>[1]) => Promise<void>

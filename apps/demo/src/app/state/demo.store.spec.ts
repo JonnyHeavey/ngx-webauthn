@@ -473,6 +473,23 @@ describe('DemoStore', () => {
       );
     });
 
+    it('shows a plain message when the backend refuses a username that already has a passkey', async () => {
+      backend.verifyRegistration.mockResolvedValue({
+        verified: false,
+        error:
+          'This username already has a passkey. Sign in with it, or register under another username.',
+      });
+      const store = createStore();
+
+      expect(await store.verifyRegistration(registration, 'bob')).toBe(false);
+
+      expect(snackBar.open).toHaveBeenCalledWith(
+        'That username already has a passkey on the backend. Sign in with it, or pick another username.',
+        'Close',
+        expect.objectContaining({ panelClass: ['error-snackbar'] })
+      );
+    });
+
     it('sets no registration success state when the call fails', async () => {
       backend.verifyRegistration.mockRejectedValue(
         new TypeError('Failed to fetch')
