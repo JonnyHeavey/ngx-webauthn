@@ -183,6 +183,74 @@ describe('RegisterPanel', () => {
     ]);
   });
 
+  it('in local simulation says that nothing verified the saved credential', async () => {
+    const { click } = render();
+
+    await click();
+
+    expect(snackBar.open.mock.calls).toEqual([
+      [
+        'Credential created. Local simulation: nothing verified it.',
+        'Close',
+        { duration: 3000 },
+      ],
+    ]);
+  });
+
+  describe('a credential that cannot be saved', () => {
+    const failure = new DOMException('quota', 'QuotaExceededError');
+
+    beforeEach(() => {
+      jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw failure;
+      });
+    });
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it.each(['local', 'backend'] as const)(
+      'in %s mode shows the result and that it was not saved, and leaves the button usable',
+      async (mode) => {
+        const { element, click, store } = render();
+        if (mode === 'backend') {
+          store.toggleMode();
+        }
+
+        await click();
+
+        expect(snackBar.open.mock.calls).toEqual([
+          [
+            'Passkey created, but it could not be saved to the list, so it will not be listed after a reload.',
+            'Close',
+            { duration: 7000, panelClass: ['error-snackbar'] },
+          ],
+        ]);
+        expect(console.error).toHaveBeenCalledWith(
+          'Failed to save the registered credential:',
+          failure
+        );
+        expect(store.lastRegistrationResult()).toEqual(response);
+        expect(store.isRegistering()).toBe(false);
+        expect(element.querySelector('button')?.disabled).toBe(false);
+      }
+    );
+
+    it('in local simulation shows nothing after a mode switch, and clears the pending flag', async () => {
+      const ceremony = new Subject<RegistrationResponseJSON>();
+      service.register.mockReturnValue(ceremony);
+      const { fixture, click, store } = render();
+      await click();
+
+      store.toggleMode();
+      ceremony.next(response);
+      ceremony.complete();
+      await settle(fixture);
+
+      expect(snackBar.open).not.toHaveBeenCalled();
+      expect(store.isRegistering()).toBe(false);
+    });
+  });
+
   describe('a result that arrives after the mode switched', () => {
     it('shows no backend-verified result when the verification ends in local simulation', async () => {
       let verify!: (reply: { verified: boolean }) => void;

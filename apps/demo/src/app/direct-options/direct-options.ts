@@ -85,7 +85,7 @@ export class DirectOptions {
 
     this.webAuthnService.register(customOptions).subscribe({
       next: (result) => {
-        this.store.saveCredential(
+        const saved = this.store.trySaveCredential(
           result,
           { name: username, displayName },
           'local'
@@ -93,9 +93,13 @@ export class DirectOptions {
         // A mode switch drops the outcome of every ceremony still running.
         if (this.store.isModeSession(session)) {
           this.store.lastRegistrationResult.set(result);
-          this.store.showMessage(
-            'Credential created. Local simulation: nothing verified it.'
-          );
+          if (saved) {
+            this.store.showMessage(
+              'Credential created. Local simulation: nothing verified it.'
+            );
+          } else {
+            this.store.showCredentialNotSaved();
+          }
         }
         this.store.isDirectRegistering.set(false);
       },

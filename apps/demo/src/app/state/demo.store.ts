@@ -40,6 +40,9 @@ const USERNAME_TAKEN =
   'This username already has a passkey. Sign in with it, or register under another username.';
 const USERNAME_TAKEN_MESSAGE =
   'That username already has a passkey on the backend. Sign in with it, or pick another username.';
+const SAVE_FAILED_LOG = 'Failed to save the registered credential:';
+const CREDENTIAL_NOT_SAVED_MESSAGE =
+  'Passkey created, but it could not be saved to the list, so it will not be listed after a reload.';
 /** Long enough to read the explanation; the message also has a Close button. */
 const UNKNOWN_CREDENTIAL_DURATION_MS = 15000;
 const UNKNOWN_CREDENTIAL_HELP =
@@ -288,7 +291,7 @@ export class DemoStore {
         try {
           onRegistered();
         } catch (error) {
-          console.error('Failed to save the registered credential:', error);
+          console.error(SAVE_FAILED_LOG, error);
         }
       }
       if (!this.isModeSession(session)) {
@@ -363,6 +366,32 @@ export class DemoStore {
     };
 
     this.persistCredentials([...this.storedCredentials(), credential]);
+  }
+
+  /**
+   * `saveCredential` for a ceremony's handler, which has to carry on when local
+   * storage refuses the write: logs the failure and returns false. This tab's
+   * list still holds the credential.
+   */
+  trySaveCredential(
+    result: RegistrationResponseJSON,
+    names: { name: string; displayName: string },
+    registeredIn: DemoMode
+  ): boolean {
+    try {
+      this.saveCredential(result, names, registeredIn);
+      return true;
+    } catch (error) {
+      console.error(SAVE_FAILED_LOG, error);
+      return false;
+    }
+  }
+
+  showCredentialNotSaved(): void {
+    this.snackBar.open(CREDENTIAL_NOT_SAVED_MESSAGE, 'Close', {
+      duration: 7000,
+      panelClass: ['error-snackbar'],
+    });
   }
 
   removeCredential(credentialId: string): void {

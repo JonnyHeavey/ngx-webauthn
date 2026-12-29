@@ -87,7 +87,7 @@ export class RegisterPanel {
 
     this.webAuthnService.register(options).subscribe({
       next: (result) => {
-        this.store.saveCredential(
+        const saved = this.store.trySaveCredential(
           result,
           { name: form.username, displayName: form.displayName },
           'local'
@@ -95,9 +95,13 @@ export class RegisterPanel {
         // An outcome shown after a mode switch would mislabel it.
         if (this.store.isModeSession(session)) {
           this.store.lastRegistrationResult.set(result);
-          this.store.showMessage(
-            'Credential created. Local simulation: nothing verified it.'
-          );
+          if (saved) {
+            this.store.showMessage(
+              'Credential created. Local simulation: nothing verified it.'
+            );
+          } else {
+            this.store.showCredentialNotSaved();
+          }
         }
         this.store.isRegistering.set(false);
       },
@@ -151,15 +155,22 @@ export class RegisterPanel {
     names: { name: string; displayName: string },
     session: number
   ): Promise<void> {
+    let saved = true;
     const verified = await this.store.verifyRegistration(
       result,
       names.name,
       session,
-      () => this.store.saveCredential(result, names, 'backend')
+      () => {
+        saved = this.store.trySaveCredential(result, names, 'backend');
+      }
     );
     if (verified) {
       this.store.lastRegistrationResult.set(result);
-      this.store.showSuccess('Registration verified by the backend.');
+      if (saved) {
+        this.store.showSuccess('Registration verified by the backend.');
+      } else {
+        this.store.showCredentialNotSaved();
+      }
     }
     this.store.isRegistering.set(false);
   }

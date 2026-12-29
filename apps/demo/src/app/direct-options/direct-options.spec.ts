@@ -70,6 +70,8 @@ describe('DirectOptions', () => {
       of({ isSupported: true });
   });
 
+  afterEach(() => jest.restoreAllMocks());
+
   it('registers with the configured relying party and a random user handle that is not the username', async () => {
     const { fixture } = render();
     await settle(fixture);
@@ -199,6 +201,54 @@ describe('DirectOptions', () => {
 
     expect(store.verifiedRegistration()).toBeNull();
     expect(store.verifiedAuthentication()).toBeNull();
+  });
+
+  it('says that nothing verified the saved credential', async () => {
+    const { fixture } = render();
+    await settle(fixture);
+
+    press(fixture, 'Register with Direct Options');
+
+    expect(jest.mocked(TestBed.inject(MatSnackBar).open).mock.calls).toEqual([
+      [
+        'Credential created. Local simulation: nothing verified it.',
+        'Close',
+        { duration: 3000 },
+      ],
+    ]);
+  });
+
+  it('says that a credential could not be saved, and leaves the buttons usable', async () => {
+    const failure = new DOMException('quota', 'QuotaExceededError');
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw failure;
+    });
+    const consoleError = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const { fixture, store } = render();
+    await settle(fixture);
+
+    press(fixture, 'Register with Direct Options');
+    await settle(fixture);
+
+    expect(jest.mocked(TestBed.inject(MatSnackBar).open).mock.calls).toEqual([
+      [
+        'Passkey created, but it could not be saved to the list, so it will not be listed after a reload.',
+        'Close',
+        { duration: 7000, panelClass: ['error-snackbar'] },
+      ],
+    ]);
+    expect(consoleError).toHaveBeenCalledWith(
+      'Failed to save the registered credential:',
+      failure
+    );
+    expect(store.lastRegistrationResult()).toEqual(response);
+    expect(store.isDirectRegistering()).toBe(false);
+    const buttons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button')
+    );
+    expect(buttons.filter((button) => button.disabled)).toEqual([]);
   });
 
   describe('a ceremony that outlives the mode it started in', () => {
