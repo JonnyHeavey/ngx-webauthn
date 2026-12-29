@@ -59,7 +59,9 @@ The `dry-run` input is on by default, so the first run publishes nothing.
 
 The dry run does not preview the npm publish of the new version. A dry run writes no version bump, so it builds the version already in `libs/ngx-webauthn/package.json` and dry-runs the publish of that version. If npm already has that version, Nx reports that it skipped the package.
 
-To dry-run the release steps locally, run `npm run release:dry-run`. It does not run the CI checks. A real release runs only through the workflow. Never run `nx release` or one of its subcommands locally without `--dry-run`. For example, `nx release changelog <version>` on its own commits, tags, pushes and creates the GitHub release.
+To dry-run the release steps locally, run `npm run release:dry-run`. It does not run the CI checks.
+
+Never run `nx release` or one of its subcommands locally without `--dry-run`. For example, without `--dry-run`, `nx release changelog <version>` commits, tags, pushes and creates the GitHub release.
 
 A real run does these steps, in order:
 
