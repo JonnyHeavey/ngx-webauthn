@@ -37,9 +37,9 @@ const USERNAME_TAKEN_MESSAGE =
 /** Long enough to read the explanation; the message also has a Close button. */
 const UNKNOWN_CREDENTIAL_DURATION_MS = 15000;
 const UNKNOWN_CREDENTIAL_HELP =
-  'This passkey is on your authenticator, but this backend has no record of it: ' +
-  'the backend rejected its registration, or has restarted since (it keeps credentials in memory only). ' +
-  "Register again for a passkey it knows, and remove this one in your browser's or system's passkey manager if it is still offered.";
+  'This passkey is on your authenticator, but this backend has no record of it. ' +
+  'It may have been registered in Local simulation or on the Direct Options tab, refused at registration, or lost when the backend restarted (it keeps credentials in memory only). ' +
+  "To get a passkey it knows, register in backend mode under a username that has no passkey there, and remove this one in your browser's or system's passkey manager if it is still offered.";
 
 /**
  * The WebAuthn Signal API method, which only some browsers have; the DOM
