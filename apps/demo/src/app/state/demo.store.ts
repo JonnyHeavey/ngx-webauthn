@@ -16,6 +16,7 @@ import {
   WebAuthnService,
   WebAuthnSupport,
 } from 'ngx-webauthn';
+import { PAGE_URL } from '../page-url';
 import { BackendClient } from './backend-client';
 
 const CREDENTIALS_KEY = 'webauthn-demo-credentials';
@@ -107,7 +108,8 @@ export class DemoStore {
 
   readonly mode = signal<DemoMode>('local');
   readonly isBackend = computed(() => this.mode() === 'backend');
-  readonly backendModeAvailable = computed(() => this.isLocalhost());
+  private readonly pageHost = new URL(inject(PAGE_URL)).hostname;
+  readonly backendModeAvailable = computed(() => this.pageHost === 'localhost');
 
   readonly backendStatus = signal<BackendStatus>('checking');
   /** True only after a health check succeeded, and until one fails. */
@@ -163,13 +165,6 @@ export class DemoStore {
     this.loadSupport();
     this.loadStoredCredentials();
     inject(DestroyRef).onDestroy(() => this.stopHealthPolling());
-  }
-
-  isLocalhost(): boolean {
-    return (
-      window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1'
-    );
   }
 
   /**

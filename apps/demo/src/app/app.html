@@ -1,2 +1,18 @@
+@if (localhostUrl) {
+<mat-card class="localhost-notice">
+  <mat-card-header>
+    <mat-card-title>Open this demo on localhost</mat-card-title>
+  </mat-card-header>
+  <mat-card-content>
+    <p>
+      This page was opened on an IP address. WebAuthn cannot use an IP address
+      as the relying party id, the domain a passkey belongs to, so no passkey
+      can be registered or used here.
+    </p>
+    <a [href]="localhostUrl">Open {{ localhostUrl }}</a>
+  </mat-card-content>
+</mat-card>
+} @else {
 <app-demo-shell />
+}
 <router-outlet />

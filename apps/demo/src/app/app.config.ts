@@ -9,30 +9,6 @@ import { provideWebAuthn } from 'ngx-webauthn';
 import { appRoutes } from './app.routes';
 import { BACKEND_URL } from './state/backend-client';
 
-/**
- * Determines the appropriate RP ID based on the current hostname
- */
-function getRpId(): string {
-  if (typeof window === 'undefined') {
-    return 'localhost'; // Fallback for SSR
-  }
-
-  const hostname = window.location.hostname;
-
-  // For localhost development
-  if (hostname === 'localhost' || hostname === '127.0.0.1') {
-    return 'localhost';
-  }
-
-  // For GitHub Pages deployment
-  if (hostname === 'jonnyheavey.github.io') {
-    return 'jonnyheavey.github.io';
-  }
-
-  // For any other deployment, use the current hostname
-  return hostname;
-}
-
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
@@ -43,9 +19,8 @@ export const appConfig: ApplicationConfig = {
       relyingParty: {
         // Required: Human-readable name for your application
         name: 'WebAuthn Demo',
-        // Dynamically set the RP ID based on the current hostname
-        // This ensures the demo works on both localhost and GitHub Pages
-        id: getRpId(),
+        // The page's own host, so that localhost and GitHub Pages both work
+        id: window.location.hostname,
       },
       // Optional configuration overrides
       defaultTimeout: 60000, // 60 seconds

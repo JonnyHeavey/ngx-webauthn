@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { WEBAUTHN_CONFIG, WebAuthnService } from 'ngx-webauthn';
 import { of } from 'rxjs';
+import { PAGE_URL } from '../page-url';
 import { BackendClient } from './backend-client';
 import { DemoStore, StoredCredential } from './demo.store';
 
@@ -33,7 +34,7 @@ describe('DemoStore', () => {
   };
   let snackBar: { open: jest.Mock; dismiss: jest.Mock };
 
-  function createStore(): DemoStore {
+  function createStore(pageUrl = 'http://localhost:4200/'): DemoStore {
     TestBed.configureTestingModule({
       providers: [
         {
@@ -47,6 +48,7 @@ describe('DemoStore', () => {
               }),
           },
         },
+        { provide: PAGE_URL, useValue: pageUrl },
         { provide: BackendClient, useValue: backend },
         { provide: MatSnackBar, useValue: snackBar },
         {
@@ -71,6 +73,16 @@ describe('DemoStore', () => {
         .mockResolvedValue({ verified: true, username: 'alice' }),
     };
     snackBar = { open: jest.fn(), dismiss: jest.fn() };
+  });
+
+  it.each([
+    ['http://localhost:4200/', true],
+    ['http://127.0.0.1:4200/', false],
+    ['http://[::1]:4200/', false],
+    ['https://jonnyheavey.github.io/ngx-webauthn/', false],
+    ['http://192.168.1.20:4200/', false],
+  ])('at %s offers backend mode: %s', (pageUrl, offered) => {
+    expect(createStore(pageUrl).backendModeAvailable()).toBe(offered);
   });
 
   afterEach(() => {

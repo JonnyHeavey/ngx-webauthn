@@ -4,9 +4,9 @@ An Angular Material app that calls the `ngx-webauthn` library. It runs in two mo
 
 ## Modes
 
-**Local simulation** is the default, and the only mode on a host other than localhost, such as GitHub Pages. The browser makes the challenge and calls the authenticator, and nothing checks the response. The demo shows no "verified" state in this mode. A real app must not do this: its server must make each challenge, accept it once and verify the response (WebAuthn Level 3, section 13.4.3).
+**Local simulation** is the default, and the only mode on a host other than `localhost`, such as GitHub Pages. On the loopback IP addresses `127.0.0.1` and `[::1]` the demo offers no mode (see [Run it](#run-it)). The browser makes the challenge and calls the authenticator, and nothing checks the response. The demo shows no "verified" state in this mode. A real app must not do this: its server must make each challenge, accept it once and verify the response (WebAuthn Level 3, section 13.4.3).
 
-**Backend mode** is offered on localhost. The demo asks the demo backend (`apps/webauthn-backend`, at `http://localhost:3001`) for the options, runs the ceremony, and posts the response back. The demo shows success, and the username the backend names on sign-in, only after the backend verifies the response: the challenge, origin, relying party id and user verification, and on sign-in the signature. The backend requires user verification, so backend mode needs an authenticator that can verify you, with a PIN or biometric for example. A rejection shows the backend's reason and no success message. The backend keeps its credentials in memory, so a restart clears them.
+**Backend mode** is offered on `localhost`. The demo asks the demo backend (`apps/webauthn-backend`, at `http://localhost:3001`) for the options, runs the ceremony, and posts the response back. The demo shows success, and the username the backend names on sign-in, only after the backend verifies the response: the challenge, origin, relying party id and user verification, and on sign-in the signature. The backend requires user verification, so backend mode needs an authenticator that can verify you, with a PIN or biometric for example. A rejection shows the backend's reason and no success message. The backend keeps its credentials in memory, so a restart clears them.
 
 In backend mode a username holds one passkey: registering a username that already has one is refused, and the demo says to sign in with it or pick another username. A real app adds further passkeys only from an authenticated session, which this demo does not have.
 
@@ -28,6 +28,8 @@ npx nx serve demo
 
 Open `http://localhost:4200`. The backend accepts that origin by default, and the demo's relying party id on localhost is `localhost`. WebAuthn needs a secure context, which `localhost` counts as.
 
+WebAuthn cannot use an IP address as the relying party id. If you open the demo at `127.0.0.1` or `[::1]`, it shows only a link to the same page on `localhost`.
+
 ## What the tabs do
 
 - **Preset Registration:** registers a credential under the username and display name you enter, with the `passkey` preset. In local simulation the demo builds the options with `buildRegistrationOptions` and a random user handle. In backend mode it calls `registerRemote`. The button shows a pending state while the ceremony and the verification run.
@@ -46,7 +48,7 @@ Switching mode clears the shown results, dismisses an open message, and drops an
 ## Requirements
 
 - A browser with WebAuthn.
-- A secure context: HTTPS, or `localhost`.
+- A secure context: HTTPS on a domain name (not an IP address), or `localhost`.
 - An authenticator, built in or external.
 
 ## Development
