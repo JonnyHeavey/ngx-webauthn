@@ -705,6 +705,30 @@ describe('DemoStore', () => {
       });
 
       it.each([
+        ['verified', { verified: true }, 1],
+        ['rejected', { verified: false, error: 'Nope' }, 0],
+      ])(
+        'reports the registration to the caller only if the backend %s it',
+        async (_name, body, calls) => {
+          const { store, reply } =
+            backendStoreWithPending('verifyRegistration');
+          const onRegistered = jest.fn();
+          const pending = store.verifyRegistration(
+            registration,
+            'bob',
+            store.modeSession(),
+            onRegistered
+          );
+
+          store.toggleMode();
+          reply.resolve(body);
+          await pending;
+
+          expect(onRegistered).toHaveBeenCalledTimes(calls);
+        }
+      );
+
+      it.each([
         ['registration', 'verifyRegistration'],
         ['authentication', 'verifyAuthentication'],
       ] as const)(

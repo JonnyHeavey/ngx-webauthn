@@ -141,15 +141,23 @@ export class RegisterPanel {
       });
   }
 
-  /** Shows success only when the backend verifies the response. */
+  /**
+   * Shows success only when the backend verifies the response. A verified
+   * credential is saved even if the visitor has switched mode meanwhile.
+   */
   private async finishWithBackend(
     result: RegistrationResponseJSON,
     names: { name: string; displayName: string },
     session: number
   ): Promise<void> {
-    if (await this.store.verifyRegistration(result, names.name, session)) {
+    const verified = await this.store.verifyRegistration(
+      result,
+      names.name,
+      session,
+      () => this.store.saveCredential(result, names)
+    );
+    if (verified) {
       this.store.lastRegistrationResult.set(result);
-      this.store.saveCredential(result, names);
       this.store.showSuccess('Registration verified by the backend.');
     }
     this.store.isRegistering.set(false);

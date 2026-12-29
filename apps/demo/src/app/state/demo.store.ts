@@ -248,11 +248,14 @@ export class DemoStore {
    * If `session` (by default the current one) has ended, this sends nothing
    * and returns false. If it ends while the backend replies, this sets, shows
    * and signals nothing and returns false.
+   * `onRegistered` runs on every `verified: true` reply, even after `session`
+   * has ended, because the backend has then stored the credential.
    */
   async verifyRegistration(
     response: RegistrationResponseJSON,
     username: string,
-    session = this.modeSession()
+    session = this.modeSession(),
+    onRegistered: () => void = () => undefined
   ): Promise<boolean> {
     if (!this.isModeSession(session)) {
       return false;
@@ -260,6 +263,9 @@ export class DemoStore {
     this.verifiedRegistration.set(null);
     try {
       const reply = await this.backend.verifyRegistration(response);
+      if (reply.verified) {
+        onRegistered();
+      }
       if (!this.isModeSession(session)) {
         return false;
       }

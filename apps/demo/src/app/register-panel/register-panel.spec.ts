@@ -167,7 +167,7 @@ describe('RegisterPanel', () => {
       expect(element.querySelector('app-result-view')).toBeNull();
       expect(element.textContent).not.toContain('verified by the backend');
       expect(successShown()).toBe(false);
-      expect(store.storedCredentials()).toEqual([]);
+      expect(store.storedCredentials().map((c) => c.id)).toEqual(['cred-1']);
     });
 
     it('shows no local result when the ceremony ends in backend mode', async () => {
@@ -213,11 +213,11 @@ describe('RegisterPanel', () => {
     });
 
     it.each([
-      ['a success', { verified: true }],
-      ['a rejection', { verified: false, error: 'Nope' }],
+      ['a success', { verified: true }, ['cred-1']],
+      ['a rejection', { verified: false, error: 'Nope' }, []],
     ])(
       'in backend mode, shows nothing for %s that arrives after a switch to local and back',
-      async (_name, reply) => {
+      async (_name, reply, savedIds) => {
         let verify!: (reply: { verified: boolean; error?: string }) => void;
         backend.verifyRegistration.mockReturnValue(
           new Promise((resolve) => (verify = resolve))
@@ -233,12 +233,30 @@ describe('RegisterPanel', () => {
 
         expect(store.lastRegistrationResult()).toBeNull();
         expect(store.verifiedRegistration()).toBeNull();
-        expect(store.storedCredentials()).toEqual([]);
+        expect(store.storedCredentials().map((c) => c.id)).toEqual(savedIds);
         expect(element.querySelector('app-result-view')).toBeNull();
         expect(snackBar.open).not.toHaveBeenCalled();
         expect(store.isRegistering()).toBe(false);
       }
     );
+
+    it('in backend mode, saves nothing and shows nothing when the verify call fails after a switch to local', async () => {
+      let fail!: (reason: unknown) => void;
+      backend.verifyRegistration.mockReturnValue(
+        new Promise((_resolve, reject) => (fail = reject))
+      );
+      const { fixture, click, store } = render();
+      store.toggleMode();
+      await click();
+
+      store.toggleMode();
+      fail(new TypeError('Failed to fetch'));
+      await settle(fixture);
+
+      expect(store.storedCredentials()).toEqual([]);
+      expect(snackBar.open).not.toHaveBeenCalled();
+      expect(store.isRegistering()).toBe(false);
+    });
 
     it('in backend mode, shows no error for a ceremony that fails after a switch to local', async () => {
       const ceremony = new Subject<RegistrationResponseJSON>();
