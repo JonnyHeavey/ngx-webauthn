@@ -51,11 +51,15 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). The
 
 Only the maintainer releases. The release is a manual GitHub Actions workflow, `.github/workflows/release.yml`. No push, tag or merge starts it.
 
-1. Start the Release workflow from the Actions tab, on `main`. The workflow refuses to run on any other branch.
-2. Read the dry run. It runs the CI checks (`nx format:check --all`, `nx run-many -t lint build`, `nx run-many -t test --coverage`), then shows the version, the changelog entry, the tag and the GitHub release that Nx would create, and the `npm publish` that it would run. It changes and publishes nothing.
+1. Start the Release workflow from the Actions tab, on `main`. On any other branch, the workflow skips its only job, so nothing runs.
+2. Read the dry run. It runs the CI checks (`nx format:check --all`, `nx run-many -t lint build`, `nx run-many -t test --coverage`), then shows the version, the changelog entry, the tag and the GitHub release that Nx would create. It changes and publishes nothing.
 3. Start it again with `dry-run` off to publish.
 
 The `dry-run` input is on by default, so the first run publishes nothing.
+
+The dry run does not preview the npm publish of the new version. A dry run writes no version bump, so it builds the version already in `libs/ngx-webauthn/package.json` and dry-runs the publish of that version. If npm already has that version, Nx reports that it skipped the package.
+
+To dry-run the release steps locally, run `npm run release:dry-run`. It does not run the CI checks. A real release runs only through the workflow. Never run `nx release` or one of its subcommands locally without `--dry-run`. For example, `nx release changelog <version>` on its own commits, tags, pushes and creates the GitHub release.
 
 A real run does these steps, in order:
 
@@ -63,6 +67,8 @@ A real run does these steps, in order:
 2. Runs `nx release --projects=ngx-webauthn --skip-publish`. This derives the version from the conventional commits since the last `ngx-webauthn@<version>` tag, updates `libs/ngx-webauthn/package.json`, writes `CHANGELOG.md`, commits, tags, pushes to `main` and creates the GitHub release.
 3. Builds the library at the new version with `nx run ngx-webauthn:build`.
 4. Publishes `dist/libs/ngx-webauthn` to npm with `nx release publish --projects=ngx-webauthn`.
+
+If step 3 or 4 fails, the release commit, the tag and the GitHub release from step 2 already exist.
 
 The version bump comes from the commit messages (see above), so a breaking change must carry `!` or a `BREAKING CHANGE:` footer to produce a major release.
 
