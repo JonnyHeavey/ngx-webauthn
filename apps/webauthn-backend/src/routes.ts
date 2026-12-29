@@ -143,6 +143,7 @@ export function createRoutes(deps: RouteDeps): Router {
       }
       const found = credentials.findCredential(response.id);
       if (!found) {
+        // The demo matches this exact reply: apps/demo/src/app/state/demo.store.ts
         throw new HttpError(400, 'Unknown credential');
       }
       const { userHandle } = response.response;
