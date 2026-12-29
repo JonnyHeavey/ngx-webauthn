@@ -484,13 +484,10 @@ export class DemoStore {
   }
 
   /**
-   * Tells the browser that the backend does not know this credential, so that
-   * the browser can remove the passkey and stop offering it. Every such signal
-   * goes through here, because removing a passkey cannot be undone: nothing is
-   * sent for a stored credential unless it is recorded as registered with the
-   * backend. A credential that is not stored is signalled. Where the browser
-   * has no Signal API this does nothing. A refusal is not the visitor's
-   * concern, so it only goes to the console.
+   * Tells the browser that the backend does not know this credential, so it can
+   * remove the passkey. Send every such signal through here: removal cannot be
+   * undone, so a stored credential is signalled only if the backend registered
+   * it.
    */
   async signalUnknownCredential(credentialId: string): Promise<void> {
     if (this.mayBeRegisteredWithoutBackend(credentialId)) {
